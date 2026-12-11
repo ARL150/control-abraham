@@ -6,37 +6,37 @@ import { logger } from './logger.js';
 import { smartthings } from './smartthings.js';
 import { store, type SavedTv } from './store.js';
 import { CATALOG, catalogMeta } from './tv/apps.js';
-import { fetchDeviceInfo } from './tv/deviceInfo.js';
+import { BRAND_LABEL, type AppStatus, type AppsResult, type Brand, type ResolvedApp, type SelfManagedTv, type TvDevice } from './tv/base.js';
+import { decodeEntities, fetchDeviceInfo } from './tv/deviceInfo.js';
+import { DialTv, fetchDialDescription } from './tv/dial.js';
+import { LgTv, lgPortOpen } from './tv/lg.js';
+import { RokuTv, fetchRokuInfo } from './tv/roku.js';
 import { SamsungTv, type LaunchResult } from './tv/samsungTv.js';
 import { sendWakeOnLan } from './tv/wol.js';
 
-export type AppStatus = 'installed' | 'not_installed' | 'unsupported' | 'unknown';
+export type { AppStatus, AppsResult, ResolvedApp };
 
-export interface ResolvedApp {
-  id: string;
-  name: string;
-  appId: string | null;
-  appType?: number;
-  status: AppStatus;
-  reason: string;
-}
+const isSelfManaged = (tv: TvDevice): tv is SelfManagedTv => tv.brand !== 'samsung';
+const asSamsung = (tv: TvDevice): SamsungTv => {
+  if (!(tv instanceof SamsungTv)) throw new HubError(`Esta función es solo para Samsung; tu TV es ${BRAND_LABEL[tv.brand]}.`, 501);
+  return tv;
+};
 
-export interface AppsResult {
-  source: 'installed-list' | 'rest' | 'dial' | 'none';
-  checkedAt: string;
-  apps: ResolvedApp[];
-}
+export interface AddTvInput { ip: string; name?: string; brand?: Brand; dialLocation?: string; room?: string; icon?: string }
 
 class TvManager extends EventEmitter {
-  private tvs = new Map<string, SamsungTv>();
+  private tvs = new Map<string, TvDevice>();
   private appsCache = new Map<string, AppsResult>();
+  /** Temporizadores de apagado: id de TV → hora ISO y timeout. */
+  private sleepTimers = new Map<string, { at: string; timer: NodeJS.Timeout }>();
 
   init() {
     for (const tv of store.get().tvs) this.attach(tv.id);
   }
 
   private attach(id: string) {
-    const tv = new SamsungTv(id);
+    const brand = store.getTv(id)?.brand ?? 'samsung';
+    const tv: TvDevice = brand === 'lg' ? new LgTv(id) : brand === 'roku' ? new RokuTv(id) : brand === 'dial' ? new DialTv(id) : new SamsungTv(id);
     tv.on('state', (state) => {
       if (state.status !== 'connected') this.appsCache.delete(id);
       this.emit('tv-state', { id, state });
@@ -45,15 +45,28 @@ class TvManager extends EventEmitter {
     tv.start();
   }
 
-  get(id: string): SamsungTv {
+  getSamsung(id: string): SamsungTv {
+    return asSamsung(this.get(id));
+  }
+
+  get(id: string): TvDevice {
     const tv = this.tvs.get(id);
     if (!tv) throw new HubError('TV no encontrada.', 404);
     return tv;
   }
 
   publicTv(saved: SavedTv) {
-    const { token, encToken, encSessionId, ...rest } = saved;
-    return { ...rest, authorized: Boolean(token || (encToken && encSessionId)), state: this.tvs.get(saved.id)?.snapshot() ?? null };
+    const { token, encToken, encSessionId, lgClientKey, ...rest } = saved;
+    const tv = this.tvs.get(saved.id);
+    return {
+      ...rest,
+      brand: saved.brand ?? 'samsung',
+      brandLabel: BRAND_LABEL[saved.brand ?? 'samsung'],
+      authorized: Boolean(token || (encToken && encSessionId) || lgClientKey || saved.brand === 'roku' || saved.brand === 'dial'),
+      capabilities: tv?.capabilities ?? null,
+      sleepAt: this.sleepTimers.get(saved.id)?.at ?? null,
+      state: tv?.snapshot() ?? null,
+    };
   }
 
   snapshot() {
@@ -73,22 +86,40 @@ class TvManager extends EventEmitter {
 
   // ───────── Gestión de televisiones ─────────
 
-  async addTv(ip: string, name?: string) {
-    ip = ip.trim();
+  /** Identifica la marca de la TV en esa IP y la guarda. */
+  async addTv(input: AddTvInput) {
+    const ip = String(input.ip ?? '').trim();
     if (!net.isIPv4(ip)) throw new HubError('Introduce una dirección IPv4 válida (p. ej. 192.168.1.50).', 400);
     const existing = store.get().tvs.find((t) => t.ip === ip);
     if (existing) return this.publicTv(existing);
 
-    const info = await fetchDeviceInfo(ip, 3500);
-    if (!info) {
-      throw new HubError(`No se encontró una Samsung Smart TV en ${ip}. Verifica la IP, que la TV esté encendida y en la misma red.`, 404);
+    let base: Omit<SavedTv, 'id' | 'autoReconnect' | 'addedAt'> | null = null;
+    const want = input.brand;
+    if (!want || want === 'samsung') {
+      const info = await fetchDeviceInfo(ip, 3500);
+      if (info) base = { brand: 'samsung', vendor: 'Samsung', name: info.name, ip, mac: info.wifiMac, model: info.modelName };
+    }
+    if (!base && (!want || want === 'roku')) {
+      const r = await fetchRokuInfo(ip, 3000);
+      if (r) base = { brand: 'roku', vendor: r.vendor ?? 'Roku', name: r.info.name, ip, mac: r.info.wifiMac, model: r.info.modelName };
+    }
+    if (!base && want === 'dial' && input.dialLocation) {
+      const d = await fetchDialDescription(input.dialLocation, 3500);
+      if (d) base = { brand: 'dial', vendor: d.manufacturer, name: decodeEntities(d.name), ip, model: [d.manufacturer, d.model].filter(Boolean).join(' '), dialUrl: d.appUrl, dialLocation: input.dialLocation };
+    }
+    if (!base && (!want || want === 'lg')) {
+      const port = await lgPortOpen(ip, 2500);
+      if (port) base = { brand: 'lg', vendor: 'LG', name: 'LG webOS TV', ip };
+    }
+    if (!base) {
+      throw new HubError(`No se reconoció una Smart TV compatible en ${ip} (Samsung, LG webOS, Roku TV o DIAL). Revisa que esté encendida y en la misma red, o usa "Buscar".`, 404);
     }
     const saved: SavedTv = {
+      ...base,
       id: randomUUID().slice(0, 8),
-      name: name?.trim() || info.name,
-      ip,
-      mac: info.wifiMac,
-      model: info.modelName,
+      name: input.name?.trim() || base.name,
+      room: input.room?.trim() || undefined,
+      icon: input.icon || undefined,
       autoReconnect: true,
       addedAt: new Date().toISOString(),
     };
@@ -96,13 +127,13 @@ class TvManager extends EventEmitter {
       c.tvs.push(saved);
       if (!c.activeTvId) c.activeTvId = saved.id;
     });
-    logger.info('config', `TV guardada: ${saved.name} (${ip}, ${saved.model ?? 'modelo desconocido'}).`, saved.id);
+    logger.info('config', `TV guardada: ${saved.name} (${BRAND_LABEL[saved.brand!]}, ${ip}).`, saved.id);
     this.attach(saved.id);
     this.changed();
     return this.publicTv(saved);
   }
 
-  updateTv(id: string, patch: { name?: string; autoReconnect?: boolean; smartthingsDeviceId?: string | null; ip?: string }) {
+  updateTv(id: string, patch: { name?: string; room?: string | null; icon?: string | null; autoReconnect?: boolean; smartthingsDeviceId?: string | null; ip?: string }) {
     const tv = this.get(id);
     const clean: Partial<SavedTv> = {};
     if (typeof patch.name === 'string') {
@@ -110,6 +141,8 @@ class TvManager extends EventEmitter {
       if (!n) throw new HubError('El nombre no puede estar vacío.', 400);
       clean.name = n.slice(0, 60);
     }
+    if (patch.room !== undefined) clean.room = String(patch.room ?? '').trim().slice(0, 40) || undefined;
+    if (patch.icon !== undefined) clean.icon = String(patch.icon ?? '').slice(0, 16) || undefined;
     if (typeof patch.autoReconnect === 'boolean') clean.autoReconnect = patch.autoReconnect;
     if (patch.smartthingsDeviceId !== undefined) clean.smartthingsDeviceId = patch.smartthingsDeviceId || undefined;
     if (typeof patch.ip === 'string') {
@@ -127,6 +160,7 @@ class TvManager extends EventEmitter {
     const tv = this.get(id);
     const name = tv.saved.name;
     tv.dispose();
+    this.cancelSleep(id, true);
     this.tvs.delete(id);
     store.update((c) => {
       c.tvs = c.tvs.filter((t) => t.id !== id);
@@ -164,6 +198,12 @@ class TvManager extends EventEmitter {
     if (cached && !force && Date.now() - Date.parse(cached.checkedAt) < 60_000) return cached;
 
     let result: AppsResult;
+    if (isSelfManaged(tv)) {
+      result = await tv.resolveApps(CATALOG);
+      if (result.source !== 'none') this.appsCache.set(id, result);
+      return result;
+    }
+    if (!(tv instanceof SamsungTv)) throw new HubError('TV desconocida.', 500);
     if (tv.state.info?.legacy && tv.state.reachable) {
       result = await this.resolveLegacyApps(tv);
       this.appsCache.set(id, result);
@@ -259,7 +299,13 @@ class TvManager extends EventEmitter {
 
     logger.info('apps', `Abriendo ${app.name} (${resolved.appId})…`, id);
     try {
-      if (tv.state.info?.legacy) {
+      if (isSelfManaged(tv)) {
+        const r = await tv.launchResolved(resolved);
+        logger.info('apps', `${app.name}: ${r.message}`, id);
+        return { app: app.name, ...r };
+      }
+      const sam = asSamsung(tv);
+      if (sam.state.info?.legacy) {
         let res: Response;
         try {
           res = await fetch(`http://${tv.saved.ip}:8080/ws/apps/${resolved.appId}`, {
@@ -285,7 +331,7 @@ class TvManager extends EventEmitter {
         }
         throw new HubError('La TV no responde. Enciéndela y conéctala primero.', 504);
       }
-      const result = await tv.launchApp(resolved.appId, resolved.appType);
+      const result = await sam.launchApp(resolved.appId, resolved.appType);
       logger.info('apps', `${app.name}: ${result.message} (${result.method})`, id);
       return { app: app.name, ...result };
     } catch (e) {
@@ -294,12 +340,45 @@ class TvManager extends EventEmitter {
     }
   }
 
+  // ───────── Temporizador de apagado ─────────
+
+  setSleep(id: string, minutes: number) {
+    const tv = this.get(id);
+    if (!Number.isFinite(minutes) || minutes < 1 || minutes > 600) throw new HubError('Elige entre 1 y 600 minutos.', 400);
+    this.cancelSleep(id, true);
+    const at = new Date(Date.now() + minutes * 60_000).toISOString();
+    const timer = setTimeout(() => {
+      this.sleepTimers.delete(id);
+      logger.info('power', `Temporizador: apagando ${tv.saved.name}.`, id);
+      this.powerOff(id).catch((e) => logger.warn('power', `El temporizador no pudo apagar: ${(e as Error).message}`, id)).finally(() => this.changed());
+    }, minutes * 60_000);
+    timer.unref();
+    this.sleepTimers.set(id, { at, timer });
+    logger.info('power', `${tv.saved.name} se apagará en ${minutes} min.`, id);
+    this.changed();
+    return { sleepAt: at };
+  }
+
+  cancelSleep(id: string, silent = false) {
+    const t = this.sleepTimers.get(id);
+    if (t) clearTimeout(t.timer);
+    this.sleepTimers.delete(id);
+    if (!silent) { logger.info('power', 'Temporizador cancelado.', id); this.changed(); }
+    return { sleepAt: null };
+  }
+
   // ───────── Energía ─────────
 
   async powerOn(id: string) {
     const tv = this.get(id);
     const saved = tv.saved;
     if (tv.state.powerState === 'on') return { ok: true, confirmed: true, methods: [], message: 'La TV ya está encendida.' };
+    if (isSelfManaged(tv)) {
+      logger.info('power', `Encendiendo ${saved.name}…`, id);
+      const r = await tv.powerOn();
+      (r.ok ? logger.info : logger.warn).call(logger, 'power', `${saved.name}: ${r.message}`, id);
+      return r;
+    }
 
     const methods: string[] = [];
     if (tv.isConnected && tv.state.powerState === 'standby') {
@@ -346,6 +425,10 @@ class TvManager extends EventEmitter {
   async powerOff(id: string) {
     const tv = this.get(id);
     const saved = tv.saved;
+    if (isSelfManaged(tv)) {
+      logger.info('power', `Apagando ${saved.name}…`, id);
+      return tv.powerOff();
+    }
     const methods: string[] = [];
     if (tv.isConnected) {
       tv.sendKey('KEY_POWER');
@@ -364,4 +447,26 @@ class TvManager extends EventEmitter {
   }
 }
 
+// Funciones rápidas
+export interface QuickResult { id: string; name: string; ok: boolean; message: string }
+
+async function settle(manager: TvManager, ids: string[], fn: (id: string) => Promise<{ ok?: boolean; message?: string } | void>): Promise<QuickResult[]> {
+  return Promise.all(ids.map(async (id) => {
+    const name = store.getTv(id)?.name ?? id;
+    try {
+      const r = await fn(id);
+      return { id, name, ok: r?.ok ?? true, message: r?.message ?? 'Listo.' };
+    } catch (e) {
+      return { id, name, ok: false, message: (e as Error).message };
+    }
+  }));
+}
+
 export const manager = new TvManager();
+
+export const quick = {
+  /** Apaga todas las TVs que estén encendidas. */
+  allOff: () => settle(manager, store.get().tvs.filter((t) => manager.get(t.id).state.powerState === 'on').map((t) => t.id), (id) => manager.powerOff(id)),
+  /** Silencia/activa el sonido en todas las TVs conectadas con control de teclas. */
+  allMute: () => settle(manager, store.get().tvs.filter((t) => { const tv = manager.get(t.id); return tv.isConnected && tv.capabilities.keys; }).map((t) => t.id), async (id) => { await manager.get(id).sendKey('KEY_MUTE'); }),
+};

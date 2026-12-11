@@ -1,7 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { HubError } from './errors.js';
 import { logger } from './logger.js';
-import { manager } from './manager.js';
+import { manager, quick } from './manager.js';
 import { smartthings } from './smartthings.js';
 import { discoverTvs, localAddresses } from './tv/discovery.js';
 import { fetchDeviceInfo } from './tv/deviceInfo.js';
@@ -34,8 +34,21 @@ router.post('/probe', h(async (req) => {
   return info;
 }));
 
+// Funciones rápidas
+router.post('/quick/all-off', h(() => quick.allOff()));
+router.post('/quick/all-mute', h(() => quick.allMute()));
+router.post('/tvs/:id/sleep', h((req) => {
+  const minutes = Number(req.body?.minutes);
+  return minutes > 0 ? manager.setSleep(param(req, 'id'), minutes) : manager.cancelSleep(param(req, 'id'));
+}));
+
 // Televisiones
-router.post('/tvs', h((req) => manager.addTv(String(req.body?.ip ?? ''), req.body?.name)));
+router.post('/tvs', h((req) => {
+  const b = req.body ?? {};
+  const brand = ['samsung', 'lg', 'roku', 'dial'].includes(b.brand) ? b.brand : undefined;
+  const dialLocation = typeof b.dialLocation === 'string' && /^http:\/\/[\d.]+(:\d+)?\//.test(b.dialLocation) ? b.dialLocation : undefined;
+  return manager.addTv({ ip: String(b.ip ?? ''), name: b.name, brand, dialLocation, room: b.room, icon: b.icon });
+}));
 router.patch('/tvs/:id', h((req) => manager.updateTv(param(req, 'id'), req.body ?? {})));
 router.delete('/tvs/:id', h((req) => manager.removeTv(param(req, 'id'))));
 router.post('/tvs/:id/active', h((req) => manager.setActive(param(req, 'id'))));
@@ -51,12 +64,12 @@ router.post('/tvs/:id/authorize', h(async (req) => {
   return { ok: true, state: tv.snapshot() };
 }));
 router.post('/tvs/:id/pair/start', h(async (req) => {
-  const tv = manager.get(param(req, 'id'));
+  const tv = manager.getSamsung(param(req, 'id'));
   await tv.showPin();
   return { ok: true, state: tv.snapshot() };
 }));
 router.post('/tvs/:id/pair/pin', h(async (req) => {
-  const tv = manager.get(param(req, 'id'));
+  const tv = manager.getSamsung(param(req, 'id'));
   await tv.submitPin(String(req.body?.pin ?? ''));
   return { ok: true, state: tv.snapshot() };
 }));
@@ -66,10 +79,12 @@ router.post('/tvs/:id/disconnect', h((req) => {
   return { ok: true, state: tv.snapshot() };
 }));
 
-router.post('/tvs/:id/key', h((req) => {
+router.post('/tvs/:id/key', h(async (req) => {
   const key = String(req.body?.key ?? '');
   const cmd = (['Click', 'Press', 'Release'].includes(req.body?.cmd) ? req.body.cmd : 'Click') as KeyCmd;
-  manager.get(param(req, 'id')).sendKey(key, cmd);
+  const tv = manager.get(param(req, 'id'));
+  if (!tv.capabilities.keys) throw new HubError(`Tu ${tv.saved.name} solo permite abrir apps desde la red (${tv.brand === 'dial' ? 'DIAL' : tv.brand}); usa su control físico para lo demás.`, 501);
+  await tv.sendKey(key, cmd);
   return { ok: true };
 }));
 router.post('/tvs/:id/text', h((req) => manager.get(param(req, 'id')).sendText(String(req.body?.text ?? '').slice(0, 500))));
@@ -83,7 +98,7 @@ router.post('/tvs/:id/power', h((req) => {
 // Apps
 router.get('/tvs/:id/apps', h((req) => manager.resolveApps(param(req, 'id'), req.query.refresh === '1')));
 router.get('/tvs/:id/installed-apps', h(async (req) => {
-  const list = await manager.get(param(req, 'id')).getInstalledApps();
+  const list = await manager.getSamsung(param(req, 'id')).getInstalledApps();
   if (!list) throw new HubError('La TV no entregó la lista de apps (conéctala primero; algunos firmwares no lo permiten).', 409);
   return list;
 }));

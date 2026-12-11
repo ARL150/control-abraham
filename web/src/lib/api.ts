@@ -1,5 +1,5 @@
 import { getState, setState, toast } from './store';
-import type { AppsResult, DiscoveredTv, Tv } from './types';
+import type { AppsResult, Brand, DiscoveredTv, Tv } from './types';
 
 export class ApiError extends Error {}
 
@@ -84,13 +84,31 @@ export const hub = {
     return hub.setFavorites(favs.includes(appId) ? favs.filter((f) => f !== appId) : [...favs, appId]);
   },
 
-  addTv: (ip: string, name?: string) => run(() => api<Tv>('/tvs', { method: 'POST', body: { ip, name } }), 'No se pudo agregar la TV'),
-  updateTv: (id: string, patch: Partial<Pick<Tv, 'name' | 'autoReconnect' | 'ip'>> & { smartthingsDeviceId?: string | null }) =>
+  addTv: (body: { ip: string; name?: string; brand?: Brand; dialLocation?: string; room?: string; icon?: string }) =>
+    run(() => api<Tv>('/tvs', { method: 'POST', body }), 'No se pudo agregar la TV'),
+  updateTv: (id: string, patch: Partial<Pick<Tv, 'name' | 'autoReconnect' | 'ip'>> & { smartthingsDeviceId?: string | null; room?: string | null; icon?: string | null }) =>
     run(() => api<Tv>(`/tvs/${id}`, { method: 'PATCH', body: patch }), 'No se guardaron los cambios'),
   removeTv: (id: string) => run(() => api(`/tvs/${id}`, { method: 'DELETE' }), 'No se pudo eliminar'),
   setActive: (id: string) => {
     setState({ activeTvId: id });
     return run(() => api(`/tvs/${id}/active`, { method: 'POST' }), 'No se pudo seleccionar la TV');
+  },
+  sleep: async (id: string, minutes: number) => {
+    const r = await run(() => api<{ sleepAt: string | null }>(`/tvs/${id}/sleep`, { method: 'POST', body: { minutes } }), 'No se pudo programar');
+    if (r) toast('success', r.sleepAt ? `Se apagará a las ${new Date(r.sleepAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : 'Temporizador cancelado');
+    return r;
+  },
+  allOff: async () => {
+    toast('info', 'Apagando todas las pantallas…');
+    const r = await run(() => api<{ name: string; ok: boolean; message: string }[]>('/quick/all-off', { method: 'POST' }), 'No se pudieron apagar');
+    if (r) toast(r.every((x) => x.ok) ? 'success' : 'info', r.length ? `${r.filter((x) => x.ok).length} de ${r.length} apagadas` : 'No había pantallas encendidas', r.filter((x) => !x.ok).map((x) => `${x.name}: ${x.message}`).join(' ') || undefined);
+    return r;
+  },
+  allMute: async () => {
+    vibrate();
+    const r = await run(() => api<{ name: string; ok: boolean }[]>('/quick/all-mute', { method: 'POST' }), 'No se pudo silenciar');
+    if (r) toast(r.length ? 'success' : 'info', r.length ? `Silencio en ${r.filter((x) => x.ok).length} pantalla(s)` : 'No hay pantallas conectadas');
+    return r;
   },
   discover: () => run(() => api<DiscoveredTv[]>('/discover'), 'Falló la búsqueda'),
 

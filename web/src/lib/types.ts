@@ -13,9 +13,19 @@ export interface TvState {
   info: { name: string; modelName?: string; os?: string; resolution?: string; networkType?: string; frameTv?: boolean; firmware?: string; year?: number; legacy?: boolean } | null;
 }
 
+export type Brand = 'samsung' | 'lg' | 'roku' | 'dial';
+export interface Capabilities { keys: boolean; text: boolean; numbers: boolean; apps: boolean; powerOff: boolean; powerOn: boolean; pairing: 'none' | 'prompt' | 'pin' }
+
 export interface Tv {
   id: string;
   name: string;
+  brand: Brand;
+  brandLabel: string;
+  vendor?: string;
+  room?: string;
+  icon?: string;
+  capabilities: Capabilities | null;
+  sleepAt: string | null;
   ip: string;
   mac?: string;
   model?: string;
@@ -27,7 +37,8 @@ export interface Tv {
   state: TvState | null;
 }
 
-export interface CatalogEntry { id: string; name: string; appIds: string[]; note: string | null }
+export type AppCategory = 'video' | 'music' | 'free' | 'live';
+export interface CatalogEntry { id: string; name: string; appIds: string[]; note: string | null; category: AppCategory }
 
 export type AppStatus = 'installed' | 'not_installed' | 'unsupported' | 'unknown';
 export interface ResolvedApp { id: string; name: string; appId: string | null; appType?: number; status: AppStatus; reason: string }
@@ -43,4 +54,4 @@ export interface Snapshot {
   catalog: CatalogEntry[];
 }
 
-export interface DiscoveredTv { ip: string; name: string; model?: string; mac?: string; powerState: string; methods: string[]; saved: boolean }
+export interface DiscoveredTv { ip: string; name: string; model?: string; mac?: string; powerState: string; brand: Brand; vendor?: string; dialLocation?: string; methods: string[]; saved: boolean }

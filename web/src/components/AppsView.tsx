@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, GripVertical, RefreshCw, ShieldCheck, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, GripVertical, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { hub } from '../lib/api';
 import { cx, isConnected } from '../lib/format';
@@ -12,7 +12,7 @@ type Filter = 'all' | 'available' | 'favorites';
 
 const SOURCE_TEXT = {
   'installed-list': 'Verificado con la lista de apps instaladas en tu TV.',
-  dial: 'Verificado con tu TV (modelo 2014-2015: las apps se abren por DIAL).',
+  dial: 'Verificado con tu TV: las apps se abren por DIAL.',
   rest: 'Verificado consultando la TV app por app (conecta la TV para una verificación completa).',
   none: 'La TV no responde: la compatibilidad no se puede verificar ahora.',
 };
@@ -24,11 +24,16 @@ export default function AppsView() {
   const [filter, setFilter] = useState<Filter>('all');
   const [refreshing, setRefreshing] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
+  const [q, setQ] = useState('');
+  const [cat, setCat] = useState<'all' | 'video' | 'free' | 'music'>('all');
 
   const connected = isConnected(tv);
   const canLaunch = connected || Boolean(tv?.state?.reachable);
 
+  const norm = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
   const apps = s.catalog.filter((a) => {
+    if (q && !norm(a.name).includes(norm(q))) return false;
+    if (cat !== 'all' && a.category !== cat) return false;
     if (filter === 'favorites') return s.favorites.includes(a.id);
     if (filter === 'available') return byId.get(a.id)?.status === 'installed';
     return true;
@@ -73,17 +78,30 @@ export default function AppsView() {
       </div>
 
       <Section
-        title="Todas las apps"
+        title="Catálogo"
         action={
-          <div className="glass flex rounded-full p-1 text-sm shadow-sm">
+          <div className="glass flex rounded-full p-1 text-xs shadow-sm sm:text-sm">
             {([['all', 'Todas'], ['available', 'Disponibles'], ['favorites', 'Favoritas']] as const).map(([f, label]) => (
-              <button key={f} onClick={() => setFilter(f)} className={cx('rounded-full px-3.5 py-1.5 font-semibold transition-all duration-300', filter === f ? 'bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-zinc-500')}>
+              <button key={f} onClick={() => setFilter(f)} className={cx('rounded-full px-2.5 py-1.5 font-semibold sm:px-3.5 transition-all duration-300', filter === f ? 'bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-zinc-500')}>
                 {label}
               </button>
             ))}
           </div>
         }
       >
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <label className="relative block sm:w-72">
+            <Search className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-zinc-400" />
+            <input className="input rounded-full pl-11" placeholder="Buscar app…" value={q} onChange={(e) => setQ(e.target.value)} type="search" />
+          </label>
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+            {([['all', 'Todo'], ['video', '🎬 Películas y series'], ['free', '🆓 Gratis'], ['music', '🎵 Música']] as const).map(([c, label]) => (
+              <button key={c} onClick={() => setCat(c)} className={cx('press shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition', cat === c ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-white dark:text-zinc-900 dark:ring-white' : 'bg-white/60 text-zinc-600 ring-black/5 dark:bg-white/5 dark:text-zinc-300 dark:ring-white/10')}>
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="stagger grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {apps.map((app) => (
             <AppTile key={app.id} app={app} resolved={byId.get(app.id)} tvId={tv?.id ?? null} favorite={s.favorites.includes(app.id)} canLaunch={canLaunch} loading={!result} />

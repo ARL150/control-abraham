@@ -4,6 +4,8 @@ import { hub } from '../lib/api';
 import { cx, isBusy, isConnected, powerLabel, tvStatus } from '../lib/format';
 import { ensureHub, toast, useHub } from '../lib/store';
 import type { DiscoveredTv, Tv as TvT } from '../lib/types';
+import { BRANDS, COMPAT, ROOMS, TV_ICONS } from '../lib/brand';
+import InstallCard from './InstallCard';
 import { Section, Spinner, StatusPill, Toggle } from './ui';
 
 function AddTv() {
@@ -14,12 +16,12 @@ function AddTv() {
   const [scanning, setScanning] = useState(false);
   const [found, setFound] = useState<DiscoveredTv[] | null>(null);
 
-  const add = async (addr: string, label?: string) => {
+  const add = async (addr: string, label?: string, d?: DiscoveredTv) => {
     setAdding(addr);
-    const tv = await hub.addTv(addr, label);
+    const tv = await hub.addTv({ ip: addr, name: label, brand: d?.brand, dialLocation: d?.dialLocation });
     setAdding(null);
     if (tv) {
-      toast('success', `${tv.name} guardada`, 'Ahora pulsa "Conectar" y acepta el aviso en la TV.');
+      toast('success', `${tv.name} guardada`, tv.brand === 'dial' ? 'Ya puedes abrir apps en ella.' : 'Ahora pulsa "Conectar" y acepta el aviso en la TV si aparece.');
       setIp('');
       setName('');
       setFound((f) => f?.map((d) => (d.ip === addr ? { ...d, saved: true } : d)) ?? null);
@@ -46,17 +48,17 @@ function AddTv() {
             <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-500/10 text-brand-600 dark:text-blue-400"><Radar className="size-5" /></span>
             <div>
               <p className="font-semibold">Buscar en la red</p>
-              <p className="text-sm text-zinc-500">SSDP/UPnP y escaneo de tu red local.</p>
+              <p className="text-sm text-zinc-500">Samsung, LG, Roku TV, Android TV y más.</p>
             </div>
           </div>
           <button className="btn-primary w-full" onClick={scan} disabled={scanning || s.backend !== 'online'}>
-            {scanning ? <><Spinner /> Buscando (≈5 s)…</> : <><Radar className="size-4" /> Buscar televisiones Samsung</>}
+            {scanning ? <><Spinner /> Buscando (≈5 s)…</> : <><Radar className="size-4" /> Buscar pantallas</>}
           </button>
           {found && found.filter((d) => !d.saved).length > 1 && (
             <button
               className="btn-soft w-full"
               disabled={!!adding}
-              onClick={async () => { for (const d of found.filter((x) => !x.saved)) await add(d.ip); }}
+              onClick={async () => { for (const d of found.filter((x) => !x.saved)) await add(d.ip, undefined, d); }}
             >
               <Plus className="size-4" /> Agregar todas ({found.filter((d) => !d.saved).length})
             </button>
@@ -71,15 +73,16 @@ function AddTv() {
               )}
               {found.map((d) => (
                 <li key={d.ip} className="flex items-center gap-3 rounded-2xl bg-zinc-100 p-3 dark:bg-zinc-800">
-                  <Tv className="size-5 shrink-0 text-zinc-400" />
+                  <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white', BRANDS[d.brand]?.color)}><Tv className="size-5" /></span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold">{d.name}</p>
-                    <p className="truncate text-xs text-zinc-500">{d.ip} · {d.model ?? 'Samsung'} · {powerLabel[d.powerState] ?? d.powerState}</p>
+                    <p className="truncate text-xs text-zinc-500">{d.vendor ?? BRANDS[d.brand]?.short} · {d.ip}{d.model ? ` · ${d.model}` : ''}</p>
+                    <p className="truncate text-[11px] text-zinc-400">{BRANDS[d.brand]?.note}</p>
                   </div>
                   {d.saved ? (
                     <span className="flex items-center gap-1 text-xs font-semibold text-emerald-600"><Check className="size-4" /> Guardada</span>
                   ) : (
-                    <button className="btn-primary px-4 py-2" onClick={() => add(d.ip)} disabled={adding === d.ip}>
+                    <button className="btn-primary shrink-0 px-4 py-2" onClick={() => add(d.ip, undefined, d)} disabled={adding === d.ip}>
                       {adding === d.ip ? <Spinner /> : <Plus className="size-4" />} Agregar
                     </button>
                   )}
@@ -94,11 +97,11 @@ function AddTv() {
             <span className="flex size-10 items-center justify-center rounded-2xl bg-zinc-500/10"><Pencil className="size-5" /></span>
             <div>
               <p className="font-semibold">Introducir IP manualmente</p>
-              <p className="text-sm text-zinc-500">Se comprobará que sea una Samsung Smart TV.</p>
+              <p className="text-sm text-zinc-500">Se detecta la marca sola (Samsung, LG o Roku).</p>
             </div>
           </div>
           <input className="input" inputMode="decimal" placeholder="192.168.1.50" value={ip} onChange={(e) => setIp(e.target.value)} required pattern="^\d{1,3}(\.\d{1,3}){3}$" />
-          <input className="input" placeholder="Nombre (opcional), p. ej. TV Sala" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+          <input className="input" placeholder="Apodo (opcional), p. ej. La de la sala" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
           <button className="btn-primary w-full" disabled={!ip || adding === ip}>
             {adding === ip ? <Spinner /> : <Plus className="size-4" />} Guardar televisión
           </button>
@@ -118,10 +121,11 @@ function TvCard({ tv, stDevices }: { tv: TvT; stDevices: { deviceId: string; lab
   useEffect(() => setName(tv.name), [tv.name]);
 
   const rows: [string, string][] = [
+    ['Marca', tv.vendor ? `${tv.vendor} (${BRANDS[tv.brand]?.label})` : BRANDS[tv.brand]?.label ?? tv.brandLabel],
     ['IP', tv.ip],
     ['Modelo', tv.model ?? '—'],
     ['MAC (Wake-on-LAN)', tv.mac ?? 'Se detecta al conectar'],
-    ['Canal', tv.state?.port ? `WebSocket ${tv.state.port === 8002 ? 'seguro 8002' : '8001'}` : tv.port ? `Último: ${tv.port}` : '—'],
+    ['Canal', tv.brand !== 'samsung' ? (BRANDS[tv.brand]?.note ?? '—') : tv.state?.protocol === 'encrypted' ? 'Cifrado (PIN)' : tv.state?.port ? `WebSocket ${tv.state.port === 8002 ? 'seguro 8002' : '8001'}` : tv.port ? `Último: ${tv.port}` : '—'],
     ['Energía', powerLabel[tv.state?.powerState ?? 'unknown']],
     ['Sistema', tv.state?.info ? [tv.state.info.os, tv.state.info.resolution, tv.state.info.networkType].filter(Boolean).join(' · ') : '—'],
   ];
@@ -129,11 +133,29 @@ function TvCard({ tv, stDevices }: { tv: TvT; stDevices: { deviceId: string; lab
   return (
     <div className="card space-y-5 p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void hub.updateTv(tv.id, { name }).then((r) => r && toast('success', 'Nombre actualizado')); }}>
-          <input className="input py-2 text-lg font-semibold" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Nombre de la TV" />
-          {name !== tv.name && <button className="btn-primary px-4"><Check className="size-4" /></button>}
-        </form>
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <span className={cx('flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl text-white shadow-lg', BRANDS[tv.brand]?.color)}>{tv.icon ?? <Tv className="size-5" />}</span>
+          <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void hub.updateTv(tv.id, { name }).then((r) => r && toast('success', 'Apodo actualizado')); }}>
+            <input className="input py-2 text-lg font-semibold" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Apodo de la TV" />
+            {name !== tv.name && <button className="btn-primary px-4" aria-label="Guardar apodo"><Check className="size-4" /></button>}
+          </form>
+        </div>
         <StatusPill {...status} />
+      </div>
+
+      <div className="space-y-3 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-800/60">
+        <p className="text-sm font-semibold">Ícono</p>
+        <div className="flex flex-wrap gap-1.5">
+          {TV_ICONS.map((ic) => (
+            <button key={ic} onClick={() => hub.updateTv(tv.id, { icon: tv.icon === ic ? null : ic })} className={cx('press flex size-10 items-center justify-center rounded-xl text-xl transition', tv.icon === ic ? 'bg-brand-600 shadow-md ring-2 ring-brand-400' : 'bg-white dark:bg-zinc-900')} aria-label={`Ícono ${ic}`}>{ic}</button>
+          ))}
+        </div>
+        <p className="pt-1 text-sm font-semibold">Cuarto</p>
+        <div className="flex flex-wrap gap-1.5">
+          {ROOMS.map((r) => (
+            <button key={r} onClick={() => hub.updateTv(tv.id, { room: tv.room === r ? null : r })} className={cx('press rounded-full px-3 py-1.5 text-xs font-semibold transition', tv.room === r ? 'bg-brand-600 text-white' : 'bg-white text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300')}>{r}</button>
+          ))}
+        </div>
       </div>
 
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
@@ -158,15 +180,15 @@ function TvCard({ tv, stDevices }: { tv: TvT; stDevices: { deviceId: string; lab
           <ShieldCheck className={cx('size-5', tv.authorized ? 'text-emerald-500' : 'text-zinc-400')} />
           <div>
             <p className="font-semibold">{tv.authorized ? 'Autorizada' : 'Sin autorizar'}</p>
-            <p className="text-sm text-zinc-500">{tv.authorized ? 'Token guardado en el servicio local.' : 'Al conectar, la TV pedirá permiso.'}</p>
+            <p className="text-sm text-zinc-500">{tv.brand === 'roku' || tv.brand === 'dial' ? 'No necesita autorización.' : tv.authorized ? 'Permiso guardado en el servidor de tu casa.' : 'Al conectar, la TV pedirá permiso.'}</p>
           </div>
         </div>
-        <button className="btn-soft shrink-0" disabled={busy} onClick={() => hub.authorize(tv.id)}>
+        <button className={cx('btn-soft shrink-0', (tv.brand === 'roku' || tv.brand === 'dial') && 'hidden')} disabled={busy} onClick={() => hub.authorize(tv.id)}>
           <KeyRound className="size-4" /> {tv.authorized ? 'Reautorizar' : 'Autorizar'}
         </button>
       </div>
 
-      {stDevices && (
+      {stDevices && tv.brand === 'samsung' && (
         <label className="block space-y-2 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-800/60">
           <span className="font-semibold">Dispositivo SmartThings vinculado</span>
           <select
@@ -294,8 +316,10 @@ export default function Settings() {
     <div className="space-y-10">
       <div className="animate-rise">
         <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Configuración</h1>
-        <p className="mt-1 text-sm text-zinc-500">Tus televisiones, autorización, reconexión y servicios.</p>
+        <p className="mt-1 text-sm text-zinc-500">Tus pantallas, apodos, cuartos, permisos y servicios.</p>
       </div>
+
+      <InstallCard />
 
       <AddTv />
 
@@ -309,16 +333,35 @@ export default function Settings() {
       <SmartThingsCard onDevices={setStDevices} />
       <ThemeCard />
 
-      <Section title="Requisitos en la TV">
+      <Section title="Marcas compatibles">
+        <ul className="card divide-y divide-black/5 dark:divide-white/5">
+          {COMPAT.map((c) => (
+            <li key={c.name} className="flex items-center gap-3 px-5 py-3.5">
+              <span className={cx('shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold', c.level === 'full' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300')}>{c.level === 'full' ? 'Completo' : 'Solo apps'}</span>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold">{c.name}</p>
+                <p className="text-xs text-zinc-500">{c.how}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Ajustes en la TV">
         <ul className="card space-y-3 p-6 text-sm text-zinc-600 dark:text-zinc-300">
-          <li>• La TV y este dispositivo deben estar en la <b>misma red WiFi/LAN</b>.</li>
-          <li>• Al conectar por primera vez, acepta el aviso <b>"Samsung TV Hub"</b> en la TV.</li>
-          <li>• Si la rechazaste: Configuración › General › Administrador de dispositivos externos › Administrador de conexión de dispositivos.</li>
-          <li>• Para encender desde aquí: Configuración › General › Red › Configuración experta › <b>Encender con dispositivo móvil</b>.</li>
+          <li>• La TV y tu celular/compu deben estar en la <b>misma red WiFi</b>.</li>
+          <li>• <b>Samsung:</b> acepta el aviso "TV Hub" (o escribe el PIN en modelos 2014-2015). Para encender: General › Red › Configuración experta › <b>Encender con dispositivo móvil</b>.</li>
+          <li>• <b>LG:</b> acepta el aviso en pantalla. Para encender: General › Dispositivos › <b>Encender con Wi-Fi</b> (o "Encendido por móvil").</li>
+          <li>• <b>Roku TV (Hisense, TCL, Hitachi…):</b> Sistema › Configuración avanzada › <b>Control por apps móviles = Permitido</b>. Para encender: Energía › <b>Inicio rápido</b>.</li>
         </ul>
       </Section>
 
       <Logs />
+
+      <footer className="flex flex-col items-center gap-1 pb-4 text-center text-xs text-zinc-500">
+        <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">TV Hub</p>
+        <p>Desarrollado por <b className="bg-gradient-to-r from-brand-500 to-fuchsia-500 bg-clip-text text-transparent">Sofnext</b></p>
+      </footer>
     </div>
   );
 }

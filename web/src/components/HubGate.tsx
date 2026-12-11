@@ -70,11 +70,11 @@ export default function HubGate() {
       </div>
       <div className="relative mx-auto flex min-h-full max-w-md flex-col justify-center gap-8 px-6 py-12">
         <div className="animate-rise space-y-4 text-center">
-          <span className="relative mx-auto flex size-16 items-center justify-center rounded-3xl bg-gradient-to-br from-brand-500 to-brand-700 shadow-2xl shadow-brand-600/50">
+          <span className="relative mx-auto flex size-16 items-center justify-center rounded-3xl shadow-2xl shadow-brand-600/50">
             {mode === 'auto' && <span className="ring-pulse absolute inset-0 rounded-3xl" />}
-            <Tv className="size-8" />
+            <img src="/icon-192.png" alt="" className="size-16 rounded-3xl" />
           </span>
-          <h1 className="text-4xl font-bold tracking-tight">Samsung TV Hub</h1>
+          <h1 className="text-4xl font-bold tracking-tight">TV Hub</h1>
           <p className="text-white/60">
             {mode === 'auto' ? 'Conectando con el TV Hub de tu casa…' : mode === 'choose' ? 'No se pudo abrir tu TV Hub. Elige otra dirección o revisa tu WiFi.' : 'Tu control vive en la red de tu casa. Desde aquí te llevamos directo a él.'}
           </p>
@@ -121,6 +121,7 @@ export default function HubGate() {
           <li className="flex gap-3"><House className="size-5 shrink-0 text-brand-400" /> La computadora con TV Hub debe estar encendida (se inicia sola como servicio).</li>
           <li className="flex gap-3"><Smartphone className="size-5 shrink-0 text-brand-400" /> Una vez dentro, agrégalo a tu pantalla de inicio para abrirlo como app.</li>
         </ul>
+        <p className="text-center text-xs text-white/35">Desarrollado por <b className="text-white/60">Sofnext</b></p>
       </div>
     </div>
   );

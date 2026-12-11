@@ -1,6 +1,6 @@
 import {
   ArrowLeft, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CornerDownLeft, FastForward, Home, Info, Keyboard,
-  Link2, Menu, Minus, Pause, Play, Plus, Power, Rewind, Send, Square, Tv2, Volume2, VolumeX,
+  Hand, LayoutGrid, Link2, Menu, Minus, Moon, Pause, Play, Plus, Power, Rewind, Send, Square, Tv2, Volume2, VolumeX, Zap,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { hub } from '../lib/api';
@@ -85,7 +85,7 @@ function VirtualKeyboard({ tvId, imeActive, disabled, legacy }: { tvId: string; 
     return (
       <div className="space-y-3">
         <p className="rounded-2xl bg-white/[0.06] p-4 text-sm text-white/60">
-          Tu TV (modelo 2014-2015) no permite recibir texto desde fuera. Usa las flechas y OK sobre su teclado en pantalla.
+          Tu TV no permite recibir texto desde fuera. Usa las flechas y OK sobre su teclado en pantalla.
         </p>
         <DPad send={(k) => !disabled && void hub.key(tvId, k)} disabled={disabled} size="sm" />
       </div>
@@ -129,10 +129,112 @@ function VirtualKeyboard({ tvId, imeActive, disabled, legacy }: { tvId: string; 
   );
 }
 
+/** Touchpad: desliza para moverte (cada ~45 px es una flecha) y toca para OK. */
+function Touchpad({ send, disabled }: { send: SendKey; disabled?: boolean }) {
+  const st = useRef<{ x: number; y: number; ax: number; ay: number; t: number; moved: boolean } | null>(null);
+  const [flash, setFlash] = useState<string | null>(null);
+  const fire = (k: string) => {
+    send(k);
+    setFlash(k);
+    window.setTimeout(() => setFlash(null), 140);
+  };
+  const STEP = 45;
+  return (
+    <div
+      role="application"
+      aria-label="Touchpad: desliza para moverte, toca para OK"
+      onPointerDown={(e) => {
+        if (disabled) return;
+        (e.target as HTMLElement).setPointerCapture(e.pointerId);
+        st.current = { x: e.clientX, y: e.clientY, ax: e.clientX, ay: e.clientY, t: Date.now(), moved: false };
+      }}
+      onPointerMove={(e) => {
+        const c = st.current;
+        if (!c) return;
+        const dx = e.clientX - c.ax;
+        const dy = e.clientY - c.ay;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < STEP) return;
+        c.moved = true;
+        c.ax = e.clientX;
+        c.ay = e.clientY;
+        fire(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'KEY_RIGHT' : 'KEY_LEFT') : dy > 0 ? 'KEY_DOWN' : 'KEY_UP');
+      }}
+      onPointerUp={(e) => {
+        const c = st.current;
+        st.current = null;
+        if (!c || c.moved) return;
+        const dist = Math.hypot(e.clientX - c.x, e.clientY - c.y);
+        if (dist < 14) fire('KEY_ENTER');
+        else if (dist >= 22) {
+          const dx = e.clientX - c.x;
+          const dy = e.clientY - c.y;
+          fire(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'KEY_RIGHT' : 'KEY_LEFT') : dy > 0 ? 'KEY_DOWN' : 'KEY_UP');
+        }
+      }}
+      onPointerCancel={() => { st.current = null; }}
+      className={cx(
+        'relative flex h-64 touch-none items-center justify-center overflow-hidden rounded-[30px] bg-[radial-gradient(circle_at_50%_30%,#2b2e3a,#111218_75%)] shadow-[inset_0_2px_0_rgba(255,255,255,0.06),inset_0_-10px_30px_rgba(0,0,0,0.55)] ring-1 ring-white/10 select-none',
+        disabled && 'opacity-40',
+      )}
+    >
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgba(255,255,255,0.07)_1px,transparent_1px)] bg-[size:18px_18px]" />
+      <div className={cx('pointer-events-none flex flex-col items-center gap-2 text-white/35 transition', flash && 'scale-95 text-white/80')}>
+        {flash === 'KEY_UP' ? <ChevronUp className="size-10" /> : flash === 'KEY_DOWN' ? <ChevronDown className="size-10" /> : flash === 'KEY_LEFT' ? <ChevronLeft className="size-10" /> : flash === 'KEY_RIGHT' ? <ChevronRight className="size-10" /> : flash === 'KEY_ENTER' ? <span className="text-2xl font-bold">OK</span> : <Hand className="size-9" />}
+        <span className="text-xs font-medium">Desliza para moverte · toca para OK</span>
+      </div>
+    </div>
+  );
+}
+
+function QuickPanel({ tvId, send, disabled, brand, sleepAt, on }: { tvId: string; send: SendKey; disabled: boolean; brand: string; sleepAt: string | null; on: boolean }) {
+  const hdmi = brand === 'samsung' || brand === 'roku';
+  return (
+    <div className="space-y-5">
+      <div className="space-y-2.5">
+        <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><Moon className="size-4" /> Temporizador de apagado</p>
+        <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {[15, 30, 45, 60, 90, 120].map((m) => (
+            <button key={m} disabled={!on} onClick={() => hub.sleep(tvId, m)} className="press rounded-2xl bg-white/[0.07] py-3 text-sm font-semibold ring-1 ring-white/10 hover:bg-white/[0.12] disabled:opacity-35">
+              {m < 60 ? `${m}m` : `${m / 60}h`}
+            </button>
+          ))}
+        </div>
+        {sleepAt && (
+          <div className="flex items-center justify-between rounded-2xl bg-indigo-500/15 px-4 py-2.5 text-sm text-indigo-100">
+            Se apaga a las {new Date(sleepAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+            <button className="font-semibold text-white underline-offset-2 hover:underline" onClick={() => hub.sleep(tvId, 0)}>Cancelar</button>
+          </div>
+        )}
+      </div>
+      {hdmi && (
+        <div className="space-y-2.5">
+          <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><Tv2 className="size-4" /> Entradas</p>
+          <div className="grid grid-cols-4 gap-2">
+            {[1, 2, 3, 4].map((n) => (
+              <RButton key={n} k={`KEY_HDMI${n}`} send={send} disabled={disabled} label={`HDMI ${n}`} className="h-12 text-xs font-bold">HDMI {n}</RButton>
+            ))}
+          </div>
+        </div>
+      )}
+      <div className="space-y-2.5">
+        <p className="flex items-center gap-2 text-sm font-semibold text-white/80"><Zap className="size-4" /> Atajos</p>
+        <div className="grid grid-cols-3 gap-2">
+          <RButton k="KEY_SOURCE" send={send} disabled={disabled} label="Fuente" className="h-12 gap-1.5 text-xs font-semibold"><Tv2 className="size-4" /> Fuente</RButton>
+          <RButton k="KEY_GUIDE" send={send} disabled={disabled} label="Guía" className="h-12 text-xs font-semibold">Guía</RButton>
+          <RButton k="KEY_EXIT" send={send} disabled={disabled} label="Salir" className="h-12 text-xs font-semibold">Salir</RButton>
+        </div>
+        <a href="/apps" className="btn w-full bg-white/10 text-white ring-1 ring-white/10 hover:bg-white/15"><LayoutGrid className="size-4" /> Abrir una app</a>
+      </div>
+    </div>
+  );
+}
+
 export default function Remote() {
   const s = useHub();
   const tv = activeTv(s);
-  const [tab, setTab] = useState<'numbers' | 'keyboard'>('numbers');
+  const [tab, setTab] = useState<'numbers' | 'keyboard' | 'quick'>('quick');
+  const [pad, setPad] = useState<'buttons' | 'touch'>('buttons');
+  useEffect(() => { const m = localStorage.getItem('tvhub:pad'); if (m === 'touch') setPad('touch'); }, []);
   const [busy, setBusy] = useState(false);
   useEffect(ensureHub, []);
 
@@ -169,18 +271,39 @@ export default function Remote() {
     setBusy(false);
   };
   const isOn = tv.state?.powerState === 'on';
+  const caps = tv.capabilities;
+
+  if (caps && !caps.keys) {
+    return (
+      <>
+        <ScreenChips />
+        <div className="animate-rise mx-auto max-w-md space-y-5 rounded-[36px] bg-gradient-to-b from-[#24262f] to-[#0c0d12] p-8 text-center text-white ring-1 ring-white/10">
+          <span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-white/10 text-3xl">{tv.icon ?? '📺'}</span>
+          <div>
+            <p className="text-xl font-bold">{tv.name}</p>
+            <p className="mt-2 text-sm text-white/60">Esta pantalla ({tv.vendor ?? tv.brandLabel}) solo permite abrir apps desde la red con DIAL. Su fabricante no abre las teclas (volumen, flechas) a otras apps.</p>
+          </div>
+          <a href="/apps" className="btn-primary w-full py-3.5"><LayoutGrid className="size-4" /> Abrir YouTube, Netflix…</a>
+          {caps.powerOn && !isOn && (
+            <button className="btn w-full bg-white/10 text-white ring-1 ring-white/10" disabled={busy} onClick={() => power('on')}>{busy ? <Spinner /> : <Power className="size-4" />} Encender</button>
+          )}
+        </div>
+      </>
+    );
+  }
+  const tabs = ([['quick', 'Rápido'], ['numbers', 'Números'], ['keyboard', 'Teclado']] as const).filter(([t]) => t !== 'numbers' || caps?.numbers !== false);
 
   return (
     <>
     <ScreenChips />
     <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_1fr] lg:items-start">
       {/* Control físico */}
-      <div className="animate-rise relative mx-auto w-full max-w-md space-y-6 overflow-hidden rounded-[40px] bg-gradient-to-b from-[#24262f] to-[#0c0d12] p-6 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-white/10">
+      <div className="animate-rise relative mx-auto w-full max-w-md space-y-5 overflow-hidden rounded-[36px] bg-gradient-to-b from-[#24262f] to-[#0c0d12] p-5 sm:space-y-6 sm:rounded-[40px] sm:p-6 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-white/10">
         <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-brand-500/25 blur-3xl" />
         <div className="flex items-center justify-between">
           <button
             onClick={() => power(isOn ? 'off' : 'on')}
-            disabled={busy || (isOn && !connected)}
+            disabled={busy || (isOn && (!connected || caps?.powerOff === false))}
             className="press flex size-14 items-center justify-center rounded-full bg-gradient-to-b from-red-400 to-red-600 text-white shadow-[0_10px_24px_-6px_rgba(239,68,68,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] disabled:opacity-40"
             aria-label={isOn ? 'Apagar' : 'Encender'}
             title={isOn ? 'Apagar' : 'Encender (Wake-on-LAN / SmartThings)'}
@@ -208,7 +331,13 @@ export default function Remote() {
           <RButton k="KEY_INFO" send={send} disabled={disabled} label="Info" className="h-12 gap-1.5 text-xs font-semibold"><Info className="size-4" /> Info</RButton>
         </div>
 
-        <DPad send={send} disabled={disabled} />
+        <div className="mx-auto flex w-fit rounded-full bg-black/40 p-1 text-xs ring-1 ring-white/[0.06]">
+          {([['buttons', 'Flechas'], ['touch', 'Touchpad']] as const).map(([m, l]) => (
+            <button key={m} onClick={() => { setPad(m); localStorage.setItem('tvhub:pad', m); }} className={cx('rounded-full px-4 py-1.5 font-semibold transition-all duration-300', pad === m ? 'bg-white text-zinc-900 shadow' : 'text-white/50')}>{l}</button>
+          ))}
+        </div>
+
+        {pad === 'touch' ? <Touchpad send={send} disabled={disabled} /> : <DPad send={send} disabled={disabled} />}
 
         <div className="grid grid-cols-3 gap-3">
           <RButton k="KEY_RETURN" send={send} disabled={disabled} label="Atrás" className="h-14"><ArrowLeft className="size-6" /></RButton>
@@ -239,20 +368,22 @@ export default function Remote() {
       </div>
 
       {/* Panel de números y teclado */}
-      <div className="animate-rise mx-auto w-full max-w-md space-y-5 rounded-[36px] bg-gradient-to-b from-[#1c1e26] to-[#0c0d12] p-6 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/10 lg:max-w-none" style={{ animationDelay: '0.08s' }}>
+      <div className="animate-rise mx-auto w-full max-w-md space-y-5 rounded-[32px] bg-gradient-to-b from-[#1c1e26] to-[#0c0d12] p-5 sm:rounded-[36px] sm:p-6 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/10 lg:max-w-none" style={{ animationDelay: '0.08s' }}>
         <div className="flex rounded-full bg-black/40 p-1 ring-1 ring-white/[0.06]">
-          {(['numbers', 'keyboard'] as const).map((t) => (
+          {tabs.map(([t, label]) => (
             <button
               key={t}
               onClick={() => setTab(t)}
               className={cx('flex-1 rounded-full py-2.5 text-sm font-semibold transition-all duration-300', tab === t ? 'bg-white text-zinc-900 shadow' : 'text-white/50')}
             >
-              {t === 'numbers' ? 'Teclado numérico' : 'Teclado virtual'}
+              {label}
             </button>
           ))}
         </div>
 
-        {tab === 'numbers' ? (
+        {tab === 'quick' ? (
+          <QuickPanel tvId={tv.id} send={send} disabled={disabled} brand={tv.brand} sleepAt={tv.sleepAt} on={isOn} />
+        ) : tab === 'numbers' ? (
           <div className="grid grid-cols-3 gap-3">
             {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((n) => (
               <RButton key={n} k={`KEY_${n}`} send={send} disabled={disabled} label={n} className="h-16 text-2xl font-semibold">{n}</RButton>
@@ -262,7 +393,7 @@ export default function Remote() {
             <RButton k="KEY_CH_LIST" send={send} disabled={disabled} label="Lista de canales" className="h-16 text-xs font-semibold">CH LIST</RButton>
           </div>
         ) : (
-          <VirtualKeyboard tvId={tv.id} imeActive={Boolean(tv.state?.imeActive)} disabled={disabled} legacy={Boolean(tv.state?.info?.legacy)} />
+          <VirtualKeyboard tvId={tv.id} imeActive={Boolean(tv.state?.imeActive)} disabled={disabled} legacy={caps?.text === false} />
         )}
 
         <div className="grid grid-cols-4 gap-2">

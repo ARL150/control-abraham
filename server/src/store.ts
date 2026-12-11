@@ -4,6 +4,17 @@ import { DATA_DIR } from './paths.js';
 
 export interface SavedTv {
   id: string;
+  /** Marca/protocolo: samsung (por defecto), lg, roku o dial. */
+  brand?: 'samsung' | 'lg' | 'roku' | 'dial';
+  /** Cuarto o ubicación (Sala, Recámara…). */
+  room?: string;
+  /** Emoji/ícono elegido por el usuario. */
+  icon?: string;
+  vendor?: string;
+  lgClientKey?: string;
+  /** DIAL: Application-URL y ubicación de la descripción UPnP. */
+  dialUrl?: string;
+  dialLocation?: string;
   /** Nombre visible (editable por el usuario). */
   name: string;
   ip: string;

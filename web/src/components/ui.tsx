@@ -29,7 +29,7 @@ export function Spinner({ className }: { className?: string }) {
 export function Section({ title, action, children, className }: { title: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cx('animate-rise', className)}>
-      <div className="mb-3 flex items-end justify-between gap-4 px-1">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-x-4 gap-y-2 px-1">
         <h2 className="text-[22px] font-bold tracking-tight">{title}</h2>
         {action}
       </div>

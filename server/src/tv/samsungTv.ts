@@ -6,8 +6,9 @@ import { store, type SavedTv } from '../store.js';
 import { fetchDeviceInfo, powerFromInfo, type DeviceInfo, type PowerState } from './deviceInfo.js';
 import { ALLOWED_KEYS, type KeyCmd } from './keys.js';
 import { LegacyRemote, completePairing, startPairing } from './legacy.js';
+import type { Capabilities, TvDevice } from './base.js';
 
-export const APP_NAME = 'Samsung TV Hub';
+export const APP_NAME = 'TV Hub';
 
 export type ConnStatus = 'disconnected' | 'connecting' | 'awaiting_authorization' | 'awaiting_pin' | 'connected' | 'error';
 
@@ -46,7 +47,13 @@ const AUTH_TIMEOUT = 40000;
  *  - WebSocket "samsung.remote.control" (wss://IP:8002 con token, o ws://IP:8001 en modelos antiguos)
  *  - API REST http://IP:8001/api/v2/ (información, estado de energía y apps)
  */
-export class SamsungTv extends EventEmitter {
+export class SamsungTv extends EventEmitter implements TvDevice {
+  readonly brand = 'samsung' as const;
+  get capabilities(): Capabilities {
+    const legacy = Boolean(this.state.info?.legacy);
+    return { keys: true, text: !legacy, numbers: true, apps: true, powerOff: true, powerOn: true, pairing: legacy ? 'pin' : 'prompt' };
+  }
+
   state: TvRuntimeState = {
     status: 'disconnected',
     reachable: false,
@@ -289,7 +296,7 @@ export class SamsungTv extends EventEmitter {
         this.setState({ status: 'awaiting_authorization' });
         logger.info('tv', 'Canal abierto. Si la TV muestra un aviso, pulsa "Permitir".', this.id);
         authTimer = setTimeout(
-          () => fail(new HubError('La TV no confirmó la conexión a tiempo. Acepta el aviso "Samsung TV Hub" en la pantalla e inténtalo de nuevo.', 408, true)),
+          () => fail(new HubError('La TV no confirmó la conexión a tiempo. Acepta el aviso "TV Hub" en la pantalla e inténtalo de nuevo.', 408, true)),
           AUTH_TIMEOUT,
         );
       });
@@ -309,7 +316,7 @@ export class SamsungTv extends EventEmitter {
           this.attach(ws, port);
           resolve();
         } else if (msg.event === 'ms.channel.unauthorized') {
-          fail(new HubError('La TV rechazó la conexión. En la TV ve a Configuración › General › Administrador de dispositivos externos › Administrador de conexión de dispositivos y permite "Samsung TV Hub".', 401, true));
+          fail(new HubError('La TV rechazó la conexión. En la TV ve a Configuración › General › Administrador de dispositivos externos › Administrador de conexión de dispositivos y permite "TV Hub".', 401, true));
         } else if (msg.event === 'ms.channel.timeOut') {
           fail(new HubError('La solicitud de autorización expiró en la TV.', 408, true));
         }

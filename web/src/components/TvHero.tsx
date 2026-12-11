@@ -4,11 +4,12 @@ import { hub } from '../lib/api';
 import { cx, isBusy, isConnected, powerLabel, tvStatus } from '../lib/format';
 import type { BackendStatus } from '../lib/store';
 import type { Tv } from '../lib/types';
+import { BRANDS } from '../lib/brand';
 import { Spinner, StatusPill } from './ui';
 
 function TvIllustration({ on, connected, busy }: { on: boolean; connected: boolean; busy: boolean }) {
   return (
-    <div className="relative mx-auto w-full max-w-[26rem] [perspective:1200px]">
+    <div className="relative mx-auto w-full max-w-[15rem] [perspective:1200px] sm:max-w-[26rem]">
       {/* Halo de luz detrás de la TV */}
       <div className={cx('absolute -inset-8 rounded-full blur-3xl transition-opacity duration-1000', on ? 'opacity-70' : 'opacity-0', connected ? 'bg-brand-500/40' : 'bg-sky-400/25')} />
       <div className="relative rounded-[1.6rem] bg-gradient-to-b from-zinc-700 to-zinc-900 p-[7px] shadow-[0_40px_80px_-30px_rgba(0,0,0,0.9)] ring-1 ring-white/10 transition-transform duration-700 ease-(--ease-spring) [transform:rotateX(4deg)] hover:[transform:rotateX(0deg)]">
@@ -49,9 +50,9 @@ function TvIllustration({ on, connected, busy }: { on: boolean; connected: boole
 function Stat({ icon: Icon, label, value }: { icon: typeof Wifi; label: string; value: string }) {
   return (
     <div className="flex min-w-0 items-center gap-3 rounded-2xl bg-white/[0.06] p-3 ring-1 ring-white/[0.08]">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-white/10"><Icon className="size-4 text-white/80" /></span>
+      <span className="hidden size-9 shrink-0 items-center justify-center rounded-xl bg-white/10 sm:flex"><Icon className="size-4 text-white/80" /></span>
       <div className="min-w-0">
-        <p className="text-[11px] font-medium text-white/50">{label}</p>
+        <p className="flex items-center gap-1.5 text-[11px] font-medium text-white/50"><Icon className="size-3 sm:hidden" />{label}</p>
         <p className="truncate text-sm font-semibold text-white tabular-nums">{value}</p>
       </div>
     </div>
@@ -84,25 +85,37 @@ export default function TvHero({ tv, backend }: { tv: Tv; backend: BackendStatus
         <div className="absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:36px_36px] [mask-image:radial-gradient(ellipse_at_center,black_30%,transparent_75%)]" />
       </div>
 
-      <div className="relative grid items-center gap-10 p-6 sm:p-9 md:grid-cols-[1.05fr_1fr]">
+      <div className="relative grid items-center gap-8 p-5 sm:gap-10 sm:p-9 md:grid-cols-[1.05fr_1fr]">
         <div className="min-w-0 space-y-6">
           <div className="space-y-3">
-            <p className="eyebrow text-white/45">{tv.model ?? s?.info?.modelName ?? 'Samsung Smart TV'}</p>
-            <h1 className="truncate text-4xl font-bold tracking-tight sm:text-5xl">{tv.name}</h1>
-            <StatusPill {...status} className="bg-white/10! text-white! backdrop-blur" />
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cx('rounded-full bg-gradient-to-r px-2.5 py-1 text-[10px] font-bold tracking-wider text-white uppercase shadow', BRANDS[tv.brand]?.color)}>{BRANDS[tv.brand]?.short ?? tv.brandLabel}</span>
+              <p className="eyebrow truncate text-white/45">{[tv.room, tv.model ?? s?.info?.modelName].filter(Boolean).join(' · ')}</p>
+            </div>
+            <h1 className="flex min-w-0 items-center gap-3 text-3xl font-bold tracking-tight sm:text-5xl">
+              {tv.icon && <span className="shrink-0 text-[0.85em]" aria-hidden>{tv.icon}</span>}
+              <span className="truncate">{tv.name}</span>
+            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <StatusPill {...status} className="bg-white/10! text-white! backdrop-blur" />
+              {tv.sleepAt && <span className="rounded-full bg-indigo-400/20 px-3 py-1 text-xs font-semibold text-indigo-100">🌙 Se apaga {new Date(tv.sleepAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
+            </div>
           </div>
 
+          {tv.brand === 'dial' && (
+            <p className="rounded-2xl bg-white/[0.06] p-3 text-xs text-white/60 ring-1 ring-white/[0.08]">Esta pantalla solo permite abrir apps desde la red (DIAL). Para volumen y flechas usa su control.</p>
+          )}
           <div className="grid grid-cols-2 gap-2.5">
             <Stat icon={Wifi} label="Dirección IP" value={tv.ip} />
             <Stat icon={Power} label="Energía" value={powerLabel[s?.powerState ?? 'unknown']} />
-            <Stat icon={Radio} label="Conexión" value={s?.protocol === 'encrypted' ? 'Cifrada (2014-15)' : s?.port ? `WebSocket ${s.port}` : '—'} />
-            <Stat icon={Cpu} label="Sistema" value={[s?.info?.os ?? 'Tizen', s?.info?.year].filter(Boolean).join(' · ')} />
+            <Stat icon={Radio} label="Conexión" value={s?.protocol === 'encrypted' ? 'Cifrada (2014-15)' : connected ? (tv.brand === 'samsung' ? `WebSocket ${s?.port ?? ''}` : tv.brand === 'roku' ? 'Roku ECP' : tv.brand === 'lg' ? 'webOS SSAP' : 'DIAL') : '—'} />
+            <Stat icon={Cpu} label="Sistema" value={[s?.info?.os ?? BRANDS[tv.brand]?.short, s?.info?.year].filter(Boolean).join(' · ')} />
           </div>
 
           {s?.status === 'awaiting_authorization' && (
             <div className="flex gap-3 rounded-2xl bg-amber-400/15 p-4 text-sm text-amber-100 ring-1 ring-amber-300/20">
               <Spinner className="mt-0.5 shrink-0" />
-              <p><b>Mira tu televisión</b> y selecciona <b>Permitir</b> en el aviso de "Samsung TV Hub". Solo se pide la primera vez.</p>
+              <p><b>Mira tu televisión</b> y selecciona <b>{tv.brand === 'lg' ? 'Aceptar' : 'Permitir'}</b> en el aviso de conexión{tv.brand === 'samsung' ? ' de "TV Hub"' : ''}. Solo se pide la primera vez.</p>
             </div>
           )}
           {s?.lastError && s.status !== 'connected' && !connecting && (

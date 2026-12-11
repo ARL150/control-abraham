@@ -4,6 +4,7 @@ import { hub } from '../lib/api';
 import { cx, isBusy, isConnected, tvStatus } from '../lib/format';
 import { useHub } from '../lib/store';
 import type { Tv as TvT } from '../lib/types';
+import { BRANDS, tvSubtitle } from '../lib/brand';
 import { Section, Spinner, StatusPill } from './ui';
 
 function ScreenCard({ tv, active }: { tv: TvT; active: boolean }) {
@@ -27,17 +28,18 @@ function ScreenCard({ tv, active }: { tv: TvT; active: boolean }) {
       onClick={() => !active && hub.setActive(tv.id)}
       onKeyDown={(e) => e.key === 'Enter' && !active && hub.setActive(tv.id)}
       className={cx(
-        'card press flex w-64 shrink-0 snap-start flex-col gap-3 p-4 text-left transition sm:w-auto',
+        'card press flex w-[78vw] max-w-72 shrink-0 snap-start flex-col gap-3 p-4 text-left transition sm:w-auto sm:max-w-none',
         active ? 'ring-2 ring-brand-500 dark:ring-blue-400' : 'hover:-translate-y-0.5',
       )}
     >
       <div className="flex items-start gap-3">
-        <span className={cx('flex size-11 shrink-0 items-center justify-center rounded-2xl', on ? 'bg-brand-600 text-white' : 'bg-zinc-100 text-zinc-400 dark:bg-zinc-800')}>
-          <Tv className="size-5" />
+        <span className={cx('relative flex size-12 shrink-0 items-center justify-center rounded-2xl text-2xl transition', on ? cx('bg-gradient-to-br text-white shadow-lg', BRANDS[tv.brand]?.color) : 'bg-zinc-100 text-zinc-400 grayscale dark:bg-zinc-800')}>
+          {tv.icon ?? <Tv className="size-5" />}
+          {on && <span className="absolute -right-0.5 -bottom-0.5 size-3.5 rounded-full bg-emerald-400 ring-2 ring-white dark:ring-zinc-900" />}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate font-semibold">{tv.name}</p>
-          <p className="truncate text-xs text-zinc-500">{tv.model ?? 'Samsung'} · {tv.ip}</p>
+          <p className="truncate text-xs text-zinc-500">{tvSubtitle(tv)} · {tv.ip}</p>
         </div>
         {active && <Check className="size-5 shrink-0 text-brand-600 dark:text-blue-400" aria-label="Pantalla activa" />}
       </div>
@@ -50,7 +52,7 @@ function ScreenCard({ tv, active }: { tv: TvT; active: boolean }) {
         )}
         <button
           className={cx('btn-soft px-3 py-2', (connected || !on) && 'flex-1')}
-          disabled={busy || (on && !connected)}
+          disabled={busy || (on && !connected) || (on && tv.capabilities?.powerOff === false)}
           onClick={(e) => act(e, () => hub.power(tv.id, on ? 'off' : 'on'))}
           aria-label={on ? `Apagar ${tv.name}` : `Encender ${tv.name}`}
         >
@@ -96,7 +98,7 @@ export function ScreenChips() {
             )}
           >
             <span className={cx('size-2 rounded-full', tone === 'green' ? 'bg-emerald-400' : tone === 'red' ? 'bg-red-400' : tone === 'amber' ? 'bg-amber-400' : 'bg-zinc-400')} />
-            {tv.name}
+            {tv.icon && <span aria-hidden>{tv.icon}</span>}{tv.name}
           </button>
         );
       })}

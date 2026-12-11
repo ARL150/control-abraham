@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala Samsung TV Hub como servicio de macOS (LaunchAgent): arranca al iniciar sesión,
+# Instala TV Hub como servicio de macOS (LaunchAgent): arranca al iniciar sesión,
 # se reinicia si falla y sirve la web + API en el puerto 4000 para toda la red WiFi.
 set -euo pipefail
 
@@ -34,7 +34,7 @@ case "${1:-}" in
 PL
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
-    echo "✅ Samsung TV Hub instalado como servicio."
+    echo "✅ TV Hub instalado como servicio."
     echo "   En esta Mac:      http://localhost:$PORT"
     echo "   En tu celular:    http://$(ip_addr):$PORT"
     ;;

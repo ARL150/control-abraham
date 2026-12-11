@@ -1,36 +1,48 @@
 /**
- * Catálogo de aplicaciones. Los IDs son los identificadores de Samsung Apps (Tizen)
- * conocidos por la comunidad (samsungtvws, Home Assistant, openHAB). Pueden variar
- * por región/firmware, por eso NUNCA se asume que estén instaladas: el servidor
- * los contrasta con la lista real que entrega la TV (ed.installedApp.get) y, si
- * no hay coincidencia por ID, busca por nombre.
+ * Catálogo de aplicaciones con sus identificadores conocidos por plataforma.
+ * Nunca se asume que estén instaladas: cada controlador contrasta el catálogo con la
+ * lista real de la TV (por ID y, si no coincide, por nombre con `match`).
  */
 export interface CatalogApp {
   id: string;
   name: string;
-  /** IDs candidatos en orden de preferencia. */
+  /** IDs de Samsung Apps (Tizen) conocidos por la comunidad. */
   appIds: string[];
+  /** IDs de canal de Roku. */
+  roku?: string[];
+  /** IDs de app de LG webOS. */
+  lg?: string[];
+  /** Nombre DIAL (http://IP/apps/NOMBRE) para TVs 2014-2015 y genéricas. */
+  dial?: string;
   /** Coincidencia por nombre en la lista de apps instaladas. */
   match: RegExp;
-  /** Nombre DIAL (http://IP:8080/ws/apps/NOMBRE), usado por las TVs 2014-2015. */
-  dial?: string;
+  category: 'video' | 'music' | 'free' | 'live';
   note?: string;
 }
 
 export const CATALOG: CatalogApp[] = [
-  { id: 'youtube', name: 'YouTube', appIds: ['111299001912'], match: /^youtube$/i, dial: 'YouTube' },
-  { id: 'netflix', name: 'Netflix', appIds: ['3201907018807', '11101200001'], match: /^netflix$/i, dial: 'Netflix' },
-  { id: 'spotify', name: 'Spotify', appIds: ['3201606009684'], match: /^spotify/i },
-  { id: 'disney', name: 'Disney+', appIds: ['3201901017640'], match: /^disney\s*\+|^disney plus/i },
-  { id: 'prime', name: 'Prime Video', appIds: ['3201910019365', '3201512006785'], match: /prime video/i, dial: 'Amazon' },
-  { id: 'max', name: 'Max', appIds: ['3201601007230'], match: /^(hbo\s*)?max$|^hbo max|^hbo go/i, dial: 'HBOGO', note: 'Disponible según región.' },
-  { id: 'appletv', name: 'Apple TV', appIds: ['3201807016597'], match: /^apple tv/i, note: 'Requiere TV 2018 o posterior.' },
-  { id: 'twitch', name: 'Twitch', appIds: ['3202203026841'], match: /^twitch/i },
-  { id: 'tvplus', name: 'Samsung TV Plus', appIds: ['3201707014489'], match: /tv plus/i, note: 'Algunas versiones son app de sistema y no aceptan lanzamiento externo.' },
-  { id: 'crunchyroll', name: 'Crunchyroll', appIds: [], match: /crunchyroll/i, note: 'Su ID varía por región: se detecta desde la lista de tu TV.' },
-  { id: 'plex', name: 'Plex', appIds: ['3201512006963'], match: /^plex$/i, dial: 'Plex' },
+  { id: 'youtube', name: 'YouTube', category: 'video', appIds: ['111299001912'], roku: ['837'], lg: ['youtube.leanback.v4'], dial: 'YouTube', match: /^youtube$/i },
+  { id: 'netflix', name: 'Netflix', category: 'video', appIds: ['3201907018807', '11101200001'], roku: ['12'], lg: ['netflix'], dial: 'Netflix', match: /^netflix$/i },
+  { id: 'disney', name: 'Disney+', category: 'video', appIds: ['3201901017640'], roku: ['291097'], lg: ['com.disney.disneyplus-prod'], match: /^disney\s*\+|^disney plus/i },
+  { id: 'prime', name: 'Prime Video', category: 'video', appIds: ['3201910019365', '3201512006785'], roku: ['13'], lg: ['amazon'], dial: 'Amazon', match: /prime video|amazon video/i },
+  { id: 'max', name: 'HBO Max', category: 'video', appIds: ['3201601007230'], roku: ['61322'], lg: ['com.hbo.hbomax'], dial: 'HBOGO', match: /^(hbo\s*)?max$|^hbo max|^hbo go/i },
+  { id: 'vix', name: 'ViX', category: 'video', appIds: [], match: /^vix/i },
+  { id: 'paramount', name: 'Paramount+', category: 'video', appIds: [], roku: ['31440'], match: /paramount/i },
+  { id: 'appletv', name: 'Apple TV', category: 'video', appIds: ['3201807016597'], roku: ['551012'], lg: ['com.apple.appletv'], match: /^apple tv/i, note: 'En Samsung requiere modelo 2018 o posterior.' },
+  { id: 'claro', name: 'Claro video', category: 'video', appIds: [], match: /claro\s*video/i },
+  { id: 'crunchyroll', name: 'Crunchyroll', category: 'video', appIds: [], roku: ['2595'], match: /crunchyroll/i },
+  { id: 'twitch', name: 'Twitch', category: 'video', appIds: ['3202203026841'], match: /^twitch/i },
+  { id: 'plex', name: 'Plex', category: 'video', appIds: ['3201512006963'], roku: ['13535'], lg: ['cdp-30'], dial: 'Plex', match: /^plex$/i },
+  { id: 'pluto', name: 'Pluto TV', category: 'free', appIds: [], roku: ['74519'], match: /pluto/i },
+  { id: 'tubi', name: 'Tubi', category: 'free', appIds: [], roku: ['41468'], match: /^tubi/i },
+  { id: 'tvplus', name: 'Samsung TV Plus', category: 'free', appIds: ['3201707014489'], match: /tv plus/i, note: 'Exclusiva de Samsung.' },
+  { id: 'spotify', name: 'Spotify', category: 'music', appIds: ['3201606009684'], roku: ['22297'], lg: ['spotify-beehive'], match: /^spotify/i },
+  { id: 'ytmusic', name: 'YouTube Music', category: 'music', appIds: [], match: /youtube music/i },
+  { id: 'applemusic', name: 'Apple Music', category: 'music', appIds: [], match: /apple music/i },
+  { id: 'amazonmusic', name: 'Amazon Music', category: 'music', appIds: [], match: /amazon music/i },
+  { id: 'deezer', name: 'Deezer', category: 'music', appIds: [], match: /deezer/i },
 ];
 
 export function catalogMeta() {
-  return CATALOG.map(({ id, name, appIds, note }) => ({ id, name, appIds, note: note ?? null }));
+  return CATALOG.map(({ id, name, appIds, note, category }) => ({ id, name, appIds, note: note ?? null, category }));
 }

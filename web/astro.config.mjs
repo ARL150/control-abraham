@@ -8,6 +8,8 @@ import tailwindcss from '@tailwindcss/vite';
 const API = process.env.HUB_API_URL ?? 'http://localhost:4000';
 
 export default defineConfig({
+  // Dirección pública (para la vista previa al compartir el link en WhatsApp, iMessage, etc.).
+  site: process.env.PUBLIC_SITE_URL ?? 'https://control-abraham.vercel.app',
   integrations: [react()],
   devToolbar: { enabled: false },
   server: { host: true, port: 4321 },

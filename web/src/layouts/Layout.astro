@@ -1,0 +1,104 @@
+---
+import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import { Gamepad2, House, LayoutGrid, Settings, Tv } from 'lucide-react';
+import Header from '../components/Header';
+import Toaster from '../components/Toaster';
+
+interface Props {
+  title?: string;
+  active: 'home' | 'apps' | 'remote' | 'settings';
+}
+const { title, active } = Astro.props;
+
+const nav = [
+  { id: 'home', href: '/', label: 'Inicio', icon: House },
+  { id: 'apps', href: '/apps', label: 'Apps', icon: LayoutGrid },
+  { id: 'remote', href: '/remote', label: 'Control', icon: Gamepad2 },
+  { id: 'settings', href: '/settings', label: 'Ajustes', icon: Settings },
+] as const;
+---
+
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f4f4f5" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="TV Hub" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <title>{title ? `${title} · Samsung TV Hub` : 'Samsung TV Hub'}</title>
+    <script is:inline>
+      function applyTheme() {
+        var t = localStorage.getItem('theme');
+        var dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.classList.toggle('dark', dark);
+      }
+      applyTheme();
+      document.addEventListener('astro:after-swap', applyTheme);
+    </script>
+    <ClientRouter />
+  </head>
+  <body class="min-h-dvh">
+    <div class="flex">
+      <aside class="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-black/5 bg-white/60 px-4 py-6 backdrop-blur-xl lg:flex dark:border-white/5 dark:bg-zinc-900/40">
+        <a href="/" class="mb-8 flex items-center gap-3 px-3">
+          <span class="flex size-10 items-center justify-center rounded-2xl bg-brand-600 text-white shadow-lg shadow-brand-600/30"><Tv class="size-5" /></span>
+          <span class="leading-tight">
+            <span class="block text-base font-bold tracking-tight">Samsung TV Hub</span>
+            <span class="block text-xs text-zinc-500">Centro de control</span>
+          </span>
+        </a>
+        <nav class="space-y-1">
+          {nav.map((item) => (
+            <a
+              href={item.href}
+              class:list={[
+                'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-semibold transition',
+                active === item.id ? 'bg-brand-600 text-white shadow-md shadow-brand-600/25' : 'text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800',
+              ]}
+            >
+              <item.icon class="size-5" />
+              {item.label}
+            </a>
+          ))}
+        </nav>
+        <p class="mt-auto px-3 text-xs text-zinc-400">Servicio local en tu red WiFi. Sin nube obligatoria.</p>
+      </aside>
+
+      <div class="min-w-0 flex-1">
+        <Header client:load transition:persist="header" />
+        <main class="mx-auto max-w-6xl px-4 pt-4 pb-32 sm:px-6 lg:px-10 lg:pt-8 lg:pb-16">
+          <slot />
+        </main>
+      </div>
+    </div>
+
+    <nav class="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-black/5 bg-white/85 backdrop-blur-xl lg:hidden dark:border-white/10 dark:bg-zinc-900/85">
+      <div class="mx-auto grid max-w-md grid-cols-4 px-2 pt-1.5">
+        {nav.map((item) => (
+          <a
+            href={item.href}
+            class:list={[
+              'flex flex-col items-center gap-0.5 rounded-2xl py-1.5 text-[11px] font-semibold transition active:scale-95',
+              active === item.id ? 'text-brand-600 dark:text-blue-400' : 'text-zinc-400',
+            ]}
+          >
+            <span class:list={['flex h-8 w-14 items-center justify-center rounded-full transition', active === item.id && 'bg-brand-600/10 dark:bg-blue-400/15']}>
+              <item.icon class="size-[22px]" />
+            </span>
+            {item.label}
+          </a>
+        ))}
+      </div>
+    </nav>
+
+    <Toaster client:load transition:persist="toaster" />
+  </body>
+</html>

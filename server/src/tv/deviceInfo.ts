@@ -1,0 +1,60 @@
+export type PowerState = 'on' | 'standby' | 'unreachable' | 'unknown';
+
+export interface DeviceInfo {
+  name: string;
+  modelName?: string;
+  model?: string;
+  wifiMac?: string;
+  powerState?: string;
+  tokenAuthSupport?: boolean;
+  os?: string;
+  frameTv?: boolean;
+  resolution?: string;
+  networkType?: string;
+  firmware?: string;
+}
+
+/** Limpia el nombre "[TV] Samsung Q60 Series (55)" → "Samsung Q60 Series (55)". */
+const cleanName = (n: string) => n.replace(/^\[TV\]\s*/i, '').trim();
+
+/**
+ * Consulta la API REST de información del dispositivo (http://IP:8001/api/v2/).
+ * Devuelve null si no responde o no parece una Samsung Smart TV.
+ */
+export async function fetchDeviceInfo(ip: string, timeoutMs = 2500): Promise<DeviceInfo | null> {
+  try {
+    const res = await fetch(`http://${ip}:8001/api/v2/`, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return null;
+    const j = (await res.json()) as any;
+    const d = j?.device;
+    if (!d && !j?.name) return null;
+    const type = String(j?.type ?? d?.type ?? '');
+    if (type && !/samsung/i.test(type)) return null;
+    return {
+      name: cleanName(String(d?.name ?? j?.name ?? 'Samsung Smart TV')),
+      modelName: d?.modelName,
+      model: d?.model,
+      wifiMac: d?.wifiMac,
+      powerState: d?.PowerState,
+      tokenAuthSupport: d?.TokenAuthSupport === 'true' || d?.TokenAuthSupport === true,
+      os: d?.OS,
+      frameTv: d?.FrameTVSupport === 'true',
+      resolution: d?.resolution,
+      networkType: d?.networkType,
+      firmware: j?.version,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Los modelos 2019+ informan PowerState ('on' | 'standby'). Los anteriores no lo
+ * incluyen, pero solo responden a la API cuando están encendidos.
+ */
+export function powerFromInfo(info: DeviceInfo | null): PowerState {
+  if (!info) return 'unreachable';
+  const p = info.powerState?.toLowerCase();
+  if (p === 'standby') return 'standby';
+  return 'on';
+}

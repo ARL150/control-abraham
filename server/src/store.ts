@@ -1,0 +1,74 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DATA_DIR } from './paths.js';
+
+export interface SavedTv {
+  id: string;
+  /** Nombre visible (editable por el usuario). */
+  name: string;
+  ip: string;
+  mac?: string;
+  model?: string;
+  /** Token que entrega la TV tras autorizar la conexión (puerto 8002). */
+  token?: string;
+  /** Puerto WebSocket que funcionó la última vez (8002 seguro / 8001 modelos antiguos). */
+  port?: 8001 | 8002;
+  autoReconnect: boolean;
+  smartthingsDeviceId?: string;
+  addedAt: string;
+}
+
+export interface HubConfig {
+  tvs: SavedTv[];
+  activeTvId: string | null;
+  favorites: string[];
+  smartthings: { token: string | null };
+}
+
+const FILE = path.join(DATA_DIR, 'config.json');
+
+const DEFAULTS: HubConfig = {
+  tvs: [],
+  activeTvId: null,
+  favorites: ['youtube', 'netflix', 'disney', 'spotify', 'prime'],
+  smartthings: { token: null },
+};
+
+function load(): HubConfig {
+  try {
+    const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
+    return { ...DEFAULTS, ...raw, smartthings: { ...DEFAULTS.smartthings, ...(raw.smartthings ?? {}) } };
+  } catch {
+    return structuredClone(DEFAULTS);
+  }
+}
+
+let config = load();
+
+function save() {
+  const tmp = FILE + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(config, null, 2), { mode: 0o600 });
+  fs.renameSync(tmp, FILE);
+}
+
+export const store = {
+  get(): HubConfig {
+    return config;
+  },
+  update(fn: (c: HubConfig) => void) {
+    fn(config);
+    save();
+  },
+  getTv(id: string): SavedTv | undefined {
+    return config.tvs.find((t) => t.id === id);
+  },
+  updateTv(id: string, patch: Partial<SavedTv>) {
+    const tv = config.tvs.find((t) => t.id === id);
+    if (!tv) return;
+    Object.assign(tv, patch);
+    for (const k of Object.keys(patch) as (keyof SavedTv)[]) {
+      if (patch[k] === undefined) delete tv[k];
+    }
+    save();
+  },
+};

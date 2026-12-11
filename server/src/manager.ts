@@ -334,7 +334,10 @@ class TvManager extends EventEmitter {
       if (saved.autoReconnect && !tv.isConnected) tv.connect().catch(() => {});
       return { ok: true, confirmed: true, methods, message: 'TV encendida.' };
     }
-    const msg = 'Se envió la señal pero la TV no respondió en 20 s. Activa en la TV: Configuración › General › Red › Configuración experta › "Encender con móvil" (Wake-on-LAN), o configura SmartThings.';
+    const legacy = Boolean(tv.state.info?.legacy);
+    const msg = legacy
+      ? 'Tu TV (modelo 2014-2015) apaga el WiFi al apagarse, así que no puede encenderse por la red. Enciéndela con su control o, si tiene un Chromecast u otro equipo por HDMI con HDMI-CEC (Anynet+), desde ese equipo. Con cable de red y "Samsung Instant On" activado podría funcionar.'
+      : 'Se envió la señal pero la TV no respondió en 20 s. Activa en la TV: Configuración › General › Red › Configuración experta › "Encender con dispositivo móvil" (Wake-on-LAN), o configura SmartThings.';
     logger.warn('power', msg, id);
     return { ok: false, confirmed: false, methods, message: msg };
   }

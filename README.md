@@ -52,7 +52,7 @@ Después, desde cualquier cel, tablet o compu de tu WiFi abre `http://IP-DE-TU-M
 
 ### ¿Y la versión en Vercel?
 
-Una página en internet **no puede controlar la TV**: la TV solo acepta órdenes desde tu red local, y los navegadores bloquean que un sitio `https://` público se conecte a equipos de tu casa. Por eso el despliegue en Vercel funciona como **puerta de entrada**: detecta que está en internet y te pide (una sola vez por dispositivo) la dirección de tu TV Hub de casa para llevarte ahí. Puedes fijarla para todos con la variable de entorno `PUBLIC_HUB_URL` en Vercel (p. ej. `http://mi-mac.local:4000`). `vercel.json` ya compila solo el frontend.
+Una página en internet **no puede controlar la TV**: la TV solo acepta órdenes desde tu red local, y los navegadores bloquean que un sitio `https://` público se conecte a equipos de tu casa. Por eso el despliegue en Vercel funciona como **puerta de entrada**: detecta que está en internet y te pide (una sola vez por dispositivo) la dirección de tu TV Hub de casa para llevarte ahí. Puedes fijarla para todos con la variable de entorno `PUBLIC_HUB_URL` en Vercel (p. ej. `http://mi-mac.local:4000`). En Vercel, el proyecto usa la carpeta `web` como Root Directory con el preset de Astro.
 
 ### Modo producción (un solo puerto)
 

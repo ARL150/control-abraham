@@ -7,6 +7,7 @@ import { hub } from '../lib/api';
 import { cx, isBusy, isConnected } from '../lib/format';
 import { activeTv, ensureHub, toast, useHub } from '../lib/store';
 import { Spinner } from './ui';
+import { ScreenChips } from './Screens';
 
 type SendKey = (key: string) => void;
 
@@ -170,6 +171,8 @@ export default function Remote() {
   const isOn = tv.state?.powerState === 'on';
 
   return (
+    <>
+    <ScreenChips />
     <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_1fr] lg:items-start">
       {/* Control físico */}
       <div className="card animate-rise mx-auto w-full max-w-md space-y-6 p-6">
@@ -272,5 +275,6 @@ export default function Remote() {
         </p>
       </div>
     </div>
+    </>
   );
 }

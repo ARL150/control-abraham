@@ -228,22 +228,20 @@ class TvManager extends EventEmitter {
         return 0;
       }
     };
-    const apps: ResolvedApp[] = [];
-    for (const app of CATALOG) {
+    const apps: ResolvedApp[] = await Promise.all(CATALOG.map(async (app): Promise<ResolvedApp> => {
       if (app.dial && (await dialStatus(app.dial)) === 200) {
-        apps.push({ id: app.id, name: app.name, appId: app.dial, status: 'installed', reason: 'Disponible en tu TV (se abre por DIAL).' });
-        continue;
+        return { id: app.id, name: app.name, appId: app.dial, status: 'installed', reason: 'Disponible en tu TV (se abre por DIAL).' };
       }
       let installedId: string | null = null;
       for (const candidate of app.appIds) {
         if ((await tv.restAppStatus(candidate)) === 'installed') { installedId = candidate; break; }
       }
-      apps.push(
+      return (
         installedId
           ? { id: app.id, name: app.name, appId: installedId, status: 'unsupported', reason: 'Está instalada, pero tu TV (2014-2015) no permite abrirla desde fuera. Ábrela con el control.' }
-          : { id: app.id, name: app.name, appId: null, status: 'not_installed', reason: 'No disponible en tu TV (los modelos 2014-2015 no tienen esta app o no la exponen).' },
+          : { id: app.id, name: app.name, appId: null, status: 'not_installed', reason: 'No disponible en tu TV (los modelos 2014-2015 no tienen esta app o no la exponen).' }
       );
-    }
+    }));
     return { source: 'dial', checkedAt: new Date().toISOString(), apps };
   }
 
@@ -328,7 +326,10 @@ class TvManager extends EventEmitter {
       throw new HubError('No hay forma de encender esta TV: falta su MAC (conéctala una vez encendida) y SmartThings no está configurado.', 400);
     }
     logger.info('power', `Encendiendo ${saved.name} vía ${methods.join(' + ')}…`, id);
-    const on = await tv.waitForPower('on', 20000);
+    // Algunas TVs (sobre todo 2014-2015) ignoran el primer paquete mientras salen del reposo
+    // profundo: se reenvía Wake-on-LAN cada 5 s mientras se espera.
+    const resend = saved.mac ? setInterval(() => void sendWakeOnLan(saved.mac!, saved.ip).catch(() => {}), 5000) : null;
+    const on = await tv.waitForPower('on', 30000).finally(() => { if (resend) clearInterval(resend); });
     if (on) {
       logger.info('power', `${saved.name} está encendida.`, id);
       if (saved.autoReconnect && !tv.isConnected) tv.connect().catch(() => {});
@@ -336,8 +337,8 @@ class TvManager extends EventEmitter {
     }
     const legacy = Boolean(tv.state.info?.legacy);
     const msg = legacy
-      ? 'Tu TV (modelo 2014-2015) apaga el WiFi al apagarse, así que no puede encenderse por la red. Enciéndela con su control o, si tiene un Chromecast u otro equipo por HDMI con HDMI-CEC (Anynet+), desde ese equipo. Con cable de red y "Samsung Instant On" activado podría funcionar.'
-      : 'Se envió la señal pero la TV no respondió en 20 s. Activa en la TV: Configuración › General › Red › Configuración experta › "Encender con dispositivo móvil" (Wake-on-LAN), o configura SmartThings.';
+      ? 'La TV no respondió en 30 s. En modelos 2014-2015 el encendido por red depende de que la TV siga en reposo con red (Samsung Instant On); si lleva mucho tiempo apagada o se desconectó de la corriente, enciéndela con su control. Inténtalo otra vez.'
+      : 'Se envió la señal pero la TV no respondió en 30 s. Activa en la TV: Configuración › General › Red › Configuración experta › "Encender con dispositivo móvil" (Wake-on-LAN), o configura SmartThings.';
     logger.warn('power', msg, id);
     return { ok: false, confirmed: false, methods, message: msg };
   }

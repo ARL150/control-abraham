@@ -52,6 +52,14 @@ npm start          # sirve la web y la API en http://<tu-ip>:4000
 
 Si rechazaste el aviso por error: *Configuración › General › Administrador de dispositivos externos › Administrador de conexión de dispositivos*, y luego pulsa **Reautorizar** en Ajustes.
 
+## Varias pantallas
+
+Puedes guardar todas las Samsung de tu casa, sin importar si son modelos nuevos (2016+) o de 2014-2015: cada una usa su propio protocolo, sus credenciales y su reconexión automática.
+
+- **Inicio › Mis pantallas:** tarjetas con el estado de cada TV para elegir la activa, conectarla y encenderla o apagarla.
+- **Encabezado y Control:** selector rápido de pantalla; el control remoto y las apps actúan sobre la TV elegida.
+- **Ajustes › Buscar televisiones:** si encuentra varias, el botón **Agregar todas** las guarda de una vez.
+
 ## Qué hace y cómo lo hace
 
 | Función | Mecanismo |

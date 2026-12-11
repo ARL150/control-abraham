@@ -6,6 +6,7 @@ import { ensureHub, useHub } from '../lib/store';
 import AppTile from './AppTile';
 import { DPad } from './Remote';
 import TvHero from './TvHero';
+import Screens from './Screens';
 import { Section, Spinner } from './ui';
 import { useApps } from './useApps';
 
@@ -52,6 +53,8 @@ export default function Dashboard() {
   return (
     <div className="space-y-10">
       <TvHero tv={tv} backend={s.backend} />
+
+      <Screens />
 
       <Section
         title="Favoritos"

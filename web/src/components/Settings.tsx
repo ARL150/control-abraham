@@ -52,6 +52,15 @@ function AddTv() {
           <button className="btn-primary w-full" onClick={scan} disabled={scanning || s.backend !== 'online'}>
             {scanning ? <><Spinner /> Buscando (≈5 s)…</> : <><Radar className="size-4" /> Buscar televisiones Samsung</>}
           </button>
+          {found && found.filter((d) => !d.saved).length > 1 && (
+            <button
+              className="btn-soft w-full"
+              disabled={!!adding}
+              onClick={async () => { for (const d of found.filter((x) => !x.saved)) await add(d.ip); }}
+            >
+              <Plus className="size-4" /> Agregar todas ({found.filter((d) => !d.saved).length})
+            </button>
+          )}
           {found && (
             <ul className="space-y-2">
               {found.length === 0 && (

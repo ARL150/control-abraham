@@ -13,6 +13,7 @@ import { LgTv, lgPortOpen } from './tv/lg.js';
 import { RokuTv, fetchRokuInfo } from './tv/roku.js';
 import { SamsungTv, type LaunchResult } from './tv/samsungTv.js';
 import { sendWakeOnLan } from './tv/wol.js';
+import { hubNetworks, prefixOf } from './tv/network.js';
 
 export type { AppStatus, AppsResult, ResolvedApp };
 
@@ -65,6 +66,7 @@ class TvManager extends EventEmitter {
       authorized: Boolean(token || (encToken && encSessionId) || lgClientKey || saved.brand === 'roku' || saved.brand === 'dial'),
       capabilities: tv?.capabilities ?? null,
       sleepAt: this.sleepTimers.get(saved.id)?.at ?? null,
+      network: { prefix: prefixOf(saved.ip), name: store.get().networks[prefixOf(saved.ip)] ?? null },
       state: tv?.snapshot() ?? null,
     };
   }
@@ -77,6 +79,7 @@ class TvManager extends EventEmitter {
       favorites: c.favorites,
       smartthings: { configured: smartthings.isConfigured() },
       catalog: catalogMeta(),
+      networks: [...new Set([...hubNetworks(), ...c.tvs.map((t) => prefixOf(t.ip))])].map((prefix) => ({ prefix, name: c.networks[prefix] ?? null, hub: hubNetworks().includes(prefix) })),
     };
   }
 
@@ -182,6 +185,14 @@ class TvManager extends EventEmitter {
     store.update((c) => { c.favorites = clean; });
     this.changed();
     return clean;
+  }
+
+  nameNetwork(prefix: string, name: string | null) {
+    if (!/^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(prefix)) throw new HubError('Red inválida.', 400);
+    const clean = name?.trim().slice(0, 30);
+    store.update((c) => { if (clean) c.networks[prefix] = clean; else delete c.networks[prefix]; });
+    logger.info('config', clean ? `Red ${prefix}.x nombrada "${clean}".` : `Nombre de la red ${prefix}.x eliminado.`);
+    this.changed();
   }
 
   setSmartthingsToken(token: string | null) {

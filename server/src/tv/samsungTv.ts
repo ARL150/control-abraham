@@ -7,6 +7,7 @@ import { fetchDeviceInfo, powerFromInfo, type DeviceInfo, type PowerState } from
 import { ALLOWED_KEYS, type KeyCmd } from './keys.js';
 import { LegacyRemote, completePairing, startPairing } from './legacy.js';
 import type { Capabilities, TvDevice } from './base.js';
+import { connectionFrom } from './network.js';
 
 export const APP_NAME = 'TV Hub';
 
@@ -123,6 +124,8 @@ export class SamsungTv extends EventEmitter implements TvDevice {
         const patch: Partial<SavedTv> = {};
         if (info.wifiMac && info.wifiMac !== saved.mac) patch.mac = info.wifiMac;
         if (info.modelName && info.modelName !== saved.model) patch.model = info.modelName;
+        const conn = connectionFrom(info.networkType);
+        if (conn && conn !== saved.connection) patch.connection = conn;
         if (Object.keys(patch).length) store.updateTv(this.id, patch);
         const wasReachable = this.state.reachable;
         this.setState({ reachable: true, powerState: powerFromInfo(info), lastSeen: new Date().toISOString(), info });

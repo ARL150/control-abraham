@@ -21,3 +21,6 @@ export const COMPAT: { name: string; level: 'full' | 'apps'; how: string }[] = [
 export const ROOMS = ['Sala', 'Recámara', 'Cocina', 'Estudio', 'Comedor', 'Terraza', 'Cuarto de juegos', 'Oficina'];
 
 export const tvSubtitle = (tv: Tv) => [tv.room, BRANDS[tv.brand]?.short ?? tv.brandLabel].filter(Boolean).join(' · ');
+
+/** "Casa · 192.168.1.x" o solo "Red 192.168.1.x". */
+export const networkLabel = (n: { prefix: string; name: string | null }) => (n.name ? `${n.name} · ${n.prefix}.x` : `Red ${n.prefix}.x`);

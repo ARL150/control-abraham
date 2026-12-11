@@ -21,6 +21,7 @@ const initial: HubState = {
   favorites: [],
   smartthings: { configured: false },
   catalog: [],
+  networks: [],
   logs: [],
   apps: {},
   toasts: [],

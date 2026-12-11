@@ -166,8 +166,11 @@ export class LgTv extends BaseTv implements SelfManagedTv {
       legacy: false,
     };
     if (sys?.modelName && sys.modelName !== this.saved.model) store.updateTv(this.id, { model: sys.modelName });
+    const conn = await this.request('com.webos.service.connectionmanager/getinfo').catch(() => null);
+    const wired = conn?.wiredInfo?.state === 'connected';
+    const wifi = conn?.wifiInfo?.state === 'connected';
+    if (wired || wifi) store.updateTv(this.id, { connection: wired ? 'cable' : 'wifi' });
     if (!this.saved.mac) {
-      const conn = await this.request('com.webos.service.connectionmanager/getinfo').catch(() => null);
       const mac = conn?.wifiInfo?.macAddress ?? conn?.wiredInfo?.macAddress ?? (await macFromArp(this.saved.ip));
       if (mac) store.updateTv(this.id, { mac: String(mac).toUpperCase() });
     }

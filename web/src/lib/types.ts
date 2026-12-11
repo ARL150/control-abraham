@@ -26,6 +26,8 @@ export interface Tv {
   icon?: string;
   capabilities: Capabilities | null;
   sleepAt: string | null;
+  connection?: 'wifi' | 'cable';
+  network: { prefix: string; name: string | null };
   ip: string;
   mac?: string;
   model?: string;
@@ -52,6 +54,9 @@ export interface Snapshot {
   favorites: string[];
   smartthings: { configured: boolean };
   catalog: CatalogEntry[];
+  networks: NetworkInfo[];
 }
+
+export interface NetworkInfo { prefix: string; name: string | null; hub: boolean }
 
 export interface DiscoveredTv { ip: string; name: string; model?: string; mac?: string; powerState: string; brand: Brand; vendor?: string; dialLocation?: string; methods: string[]; saved: boolean }

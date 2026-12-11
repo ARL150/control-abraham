@@ -23,8 +23,13 @@ export async function fetchDialDescription(location: string, timeoutMs = 2500): 
     const appUrl = res.headers.get('application-url');
     const xml = await res.text();
     if (!appUrl) return null;
+    const friendly = xmlTag(xml, 'friendlyName');
+    const maker = xmlTag(xml, 'manufacturer');
+    const model = xmlTag(xml, 'modelName');
+    // Algunos decodificadores usan su número de serie como nombre: mejor marca + modelo.
+    const serialLike = !friendly || /^[0-9a-f]{8,}$/i.test(friendly.replace(/[-:]/g, ''));
     return {
-      name: xmlTag(xml, 'friendlyName') ?? 'Smart TV',
+      name: serialLike ? [maker, model?.split('-')[0]].filter(Boolean).join(' ') || 'Smart TV' : friendly,
       manufacturer: xmlTag(xml, 'manufacturer'),
       model: xmlTag(xml, 'modelName'),
       appUrl: appUrl.endsWith('/') ? appUrl : appUrl + '/',

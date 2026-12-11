@@ -110,6 +110,7 @@ export const hub = {
     if (r) toast(r.length ? 'success' : 'info', r.length ? `Silencio en ${r.filter((x) => x.ok).length} pantalla(s)` : 'No hay pantallas conectadas');
     return r;
   },
+  nameNetwork: (prefix: string, name: string | null) => run(() => api(`/networks/${prefix}`, { method: 'PUT', body: { name } }), 'No se guardó el nombre de la red'),
   discover: () => run(() => api<DiscoveredTv[]>('/discover'), 'Falló la búsqueda'),
 
   saveSmartthings: (token: string | null) => run(() => api('/smartthings', { method: 'PUT', body: { token } }), 'No se guardó SmartThings'),

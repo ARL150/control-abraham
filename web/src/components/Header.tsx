@@ -1,7 +1,8 @@
-import { ChevronDown, Moon, Settings, Sun } from 'lucide-react';
+import { Moon, Settings, Sun } from 'lucide-react';
 import InstallCard from './InstallCard';
+import ScreenPicker from './ScreenPicker';
+import { AddSheet } from './Screens';
 import { useEffect, useState } from 'react';
-import { hub } from '../lib/api';
 import { tvStatus } from '../lib/format';
 import { activeTv, ensureHub, useHub } from '../lib/store';
 import { StatusPill } from './ui';
@@ -23,6 +24,7 @@ export default function Header() {
   const tv = activeTv(s);
   const status = tvStatus(tv, s.backend);
   const { dark, toggle } = useTheme();
+  const [adding, setAdding] = useState(false);
   useEffect(ensureHub, []);
 
   return (
@@ -42,19 +44,7 @@ export default function Header() {
 
         <div className="ml-auto flex min-w-0 items-center gap-2">
           <span className="shrink-0 lg:hidden"><InstallCard compact /></span>
-          {s.tvs.length > 0 && (
-            <label className="relative min-w-0">
-              <span className="sr-only">Seleccionar televisión</span>
-              <select
-                value={tv?.id ?? ''}
-                onChange={(e) => hub.setActive(e.target.value)}
-                className="glass press w-full max-w-[9rem] min-w-0 appearance-none truncate max-[380px]:max-w-[7rem] sm:max-w-[13rem] rounded-full py-2.5 pr-9 pl-4 text-sm font-semibold shadow-sm outline-none"
-              >
-                {s.tvs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-              <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-zinc-400" />
-            </label>
-          )}
+          <ScreenPicker onAdd={() => setAdding(true)} />
           <button onClick={toggle} className="glass press hidden size-10 sm:flex items-center justify-center rounded-full shadow-sm" aria-label="Cambiar tema">
             {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </button>
@@ -64,6 +54,7 @@ export default function Header() {
         </div>
       </div>
       <div className="px-4 pb-2 lg:hidden"><StatusPill {...status} /></div>
+      {adding && <AddSheet onClose={() => setAdding(false)} />}
     </header>
   );
 }

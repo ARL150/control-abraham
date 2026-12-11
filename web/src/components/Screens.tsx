@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AddTv } from './Settings';
 import TvIcon from './TvIcon';
+import { NetworkLine } from './ScreenPicker';
 import { hub } from '../lib/api';
 import { cx, isBusy, isConnected, tvStatus } from '../lib/format';
 import { useHub } from '../lib/store';
@@ -50,6 +51,7 @@ function ScreenCard({ tv, active }: { tv: TvT; active: boolean }) {
             {active && <Check className="size-4 shrink-0 text-brand-600 dark:text-blue-400" aria-label="Pantalla activa" />}
           </p>
           <p className="truncate text-xs text-zinc-500">{tvSubtitle(tv)}</p>
+          <NetworkLine tv={tv} className="mt-0.5" />
           <p className="mt-0.5 truncate text-xs font-medium text-zinc-600 dark:text-zinc-300">{status.label}{tv.sleepAt ? ` · se apaga ${new Date(tv.sleepAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
         </div>
         <button
@@ -75,7 +77,7 @@ function ScreenCard({ tv, active }: { tv: TvT; active: boolean }) {
 }
 
 /** Todas las pantallas guardadas: cambia la activa, conéctalas y enciéndelas/apágalas. */
-function AddSheet({ onClose }: { onClose: () => void }) {
+export function AddSheet({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);

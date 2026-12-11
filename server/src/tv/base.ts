@@ -4,6 +4,7 @@ import { HubError, sleep } from '../errors.js';
 import { logger } from '../logger.js';
 import { store, type SavedTv } from '../store.js';
 import type { CatalogApp } from './apps.js';
+import { connectionFrom } from './network.js';
 import type { DeviceInfo, PowerState } from './deviceInfo.js';
 import type { KeyCmd } from './keys.js';
 import type { LaunchResult, TvRuntimeState } from './samsungTv.js';
@@ -156,6 +157,8 @@ export abstract class BaseTv extends EventEmitter implements TvDevice {
         const wasReachable = this.state.reachable;
         this.setState({ reachable: true, powerState: res.power, lastSeen: new Date().toISOString(), info: res.info });
         if (!wasReachable) logger.info('tv', `${this.label} responde en la red (${res.power}).`, this.id);
+        const conn = connectionFrom(res.info.networkType);
+        if (conn && conn !== saved.connection) store.updateTv(this.id, { connection: conn });
         if (!saved.mac) {
           const mac = res.info.wifiMac ?? (await macFromArp(saved.ip));
           if (mac) store.updateTv(this.id, { mac });

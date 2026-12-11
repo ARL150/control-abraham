@@ -8,7 +8,7 @@ import { BRANDS } from '../lib/brand';
 import TvIcon from './TvIcon';
 import { Spinner, StatusPill } from './ui';
 
-function TvIllustration({ on, connected, busy }: { on: boolean; connected: boolean; busy: boolean }) {
+function TvIllustration({ on, connected, busy, appsOnly }: { on: boolean; connected: boolean; busy: boolean; appsOnly?: boolean }) {
   return (
     <div className="relative mx-auto w-full max-w-[15rem] [perspective:1200px] sm:max-w-[26rem]">
       {/* Halo de luz detrás de la TV */}
@@ -31,7 +31,7 @@ function TvIllustration({ on, connected, busy }: { on: boolean; connected: boole
               <Spinner className="size-7 text-white/80" />
             ) : on ? (
               <>
-                <span className="text-[1.35rem] font-semibold tracking-tight drop-shadow">{connected ? 'Lista para controlar' : 'Encendida'}</span>
+                <span className="text-[1.35rem] font-semibold tracking-tight drop-shadow">{connected ? (appsOnly ? 'Lista para abrir apps' : 'Lista para controlar') : 'Encendida'}</span>
                 <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur">
                   {connected ? <><Wifi className="size-3.5" /> En línea</> : 'Pulsa Conectar'}
                 </span>
@@ -157,7 +157,7 @@ export default function TvHero({ tv, backend }: { tv: Tv; backend: BackendStatus
             )}
           </div>
         </div>
-        <TvIllustration on={on} connected={connected} busy={connecting} />
+        <TvIllustration on={on} connected={connected} busy={connecting} appsOnly={tv.capabilities?.keys === false} />
       </div>
     </div>
   );

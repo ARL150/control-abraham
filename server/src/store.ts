@@ -15,6 +15,8 @@ export interface SavedTv {
   /** DIAL: Application-URL y ubicación de la descripción UPnP. */
   dialUrl?: string;
   dialLocation?: string;
+  /** Cómo está conectada la TV a la red (si la TV lo informa). */
+  connection?: 'wifi' | 'cable';
   /** Nombre visible (editable por el usuario). */
   name: string;
   ip: string;
@@ -37,6 +39,8 @@ export interface HubConfig {
   activeTvId: string | null;
   favorites: string[];
   smartthings: { token: string | null };
+  /** Nombres que el usuario da a cada red, por prefijo /24 (p. ej. "192.168.1" → "Casa"). */
+  networks: Record<string, string>;
 }
 
 const FILE = path.join(DATA_DIR, 'config.json');
@@ -46,12 +50,13 @@ const DEFAULTS: HubConfig = {
   activeTvId: null,
   favorites: ['youtube', 'netflix', 'disney', 'spotify', 'prime'],
   smartthings: { token: null },
+  networks: {},
 };
 
 function load(): HubConfig {
   try {
     const raw = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-    return { ...DEFAULTS, ...raw, smartthings: { ...DEFAULTS.smartthings, ...(raw.smartthings ?? {}) } };
+    return { ...DEFAULTS, ...raw, networks: { ...(raw.networks ?? {}) }, smartthings: { ...DEFAULTS.smartthings, ...(raw.smartthings ?? {}) } };
   } catch {
     return structuredClone(DEFAULTS);
   }

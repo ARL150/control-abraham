@@ -104,6 +104,9 @@ router.get('/tvs/:id/installed-apps', h(async (req) => {
 }));
 router.post('/tvs/:id/apps/:appId/launch', h((req) => manager.launchApp(param(req, 'id'), param(req, 'appId'))));
 
+// Redes
+router.put('/networks/:prefix', h((req) => { manager.nameNetwork(param(req, 'prefix'), req.body?.name ?? null); return { ok: true }; }));
+
 // Favoritos
 router.put('/favorites', h((req) => ({ favorites: manager.setFavorites(Array.isArray(req.body?.favorites) ? req.body.favorites.map(String) : []) })));
 

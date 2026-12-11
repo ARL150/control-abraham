@@ -1,4 +1,4 @@
-import { Check, Cloud, KeyRound, Link2, Pencil, Plus, Radar, ShieldCheck, Trash2, Tv, Unlink } from 'lucide-react';
+import { Check, Cloud, Network, KeyRound, Link2, Pencil, Plus, Radar, ShieldCheck, Trash2, Tv, Unlink } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { hub } from '../lib/api';
 import { cx, isBusy, isConnected, powerLabel, tvStatus } from '../lib/format';
@@ -158,6 +158,7 @@ function TvCard({ tv, stDevices }: { tv: TvT; stDevices: { deviceId: string; lab
 
   const rows: [string, string][] = [
     ['Marca', tv.vendor ? `${tv.vendor} (${BRANDS[tv.brand]?.label})` : BRANDS[tv.brand]?.label ?? tv.brandLabel],
+    ['Red', `${tv.connection === 'cable' ? 'Cable' : tv.connection === 'wifi' ? 'WiFi' : 'Conexión desconocida'} · ${tv.network.name ?? tv.network.prefix + '.x'}`],
     ['IP', tv.ip],
     ['Modelo', tv.model ?? '—'],
     ['MAC (Wake-on-LAN)', tv.mac ?? 'Se detecta al conectar'],
@@ -253,6 +254,38 @@ function TvCard({ tv, stDevices }: { tv: TvT; stDevices: { deviceId: string; lab
         </button>
       </div>
     </div>
+  );
+}
+
+function NetworkRow({ prefix, name, hub: isHub, count }: { prefix: string; name: string | null; hub: boolean; count: number }) {
+  const [value, setValue] = useState(name ?? '');
+  useEffect(() => setValue(name ?? ''), [name]);
+  const dirty = value.trim() !== (name ?? '');
+  return (
+    <form className="flex flex-wrap items-center gap-3 p-4" onSubmit={(e) => { e.preventDefault(); void hub.nameNetwork(prefix, value || null).then((r) => r && toast('success', 'Red guardada')); }}>
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-sky-500/10 text-sky-600 dark:text-sky-400"><Network className="size-5" /></span>
+      <div className="min-w-0 flex-1 basis-40">
+        <p className="text-sm font-semibold">{prefix}.x</p>
+        <p className="text-xs text-zinc-500">{count} pantalla(s){isHub ? ' · aquí está tu TV Hub' : ''}</p>
+      </div>
+      <div className="flex w-full gap-2 sm:w-auto">
+        <input className="input py-2 sm:w-44" placeholder="Nombre, p. ej. Casa" value={value} onChange={(e) => setValue(e.target.value)} maxLength={30} />
+        {dirty && <button className="btn-primary shrink-0 px-4" aria-label="Guardar nombre"><Check className="size-4" /></button>}
+      </div>
+    </form>
+  );
+}
+
+function NetworksCard() {
+  const s = useHub();
+  if (!s.networks.length) return null;
+  return (
+    <Section title="Redes">
+      <p className="-mt-1 mb-3 px-1 text-sm text-zinc-500">Ponle nombre a tu red para distinguir dónde está cada pantalla. Tu sistema no deja leer el nombre de la WiFi, por eso se identifica por su rango de direcciones.</p>
+      <div className="card divide-y divide-black/5 dark:divide-white/5">
+        {s.networks.map((n) => <NetworkRow key={n.prefix} {...n} count={s.tvs.filter((t) => t.network.prefix === n.prefix).length} />)}
+      </div>
+    </Section>
   );
 }
 
@@ -365,6 +398,8 @@ export default function Settings() {
           {!s.tvs.length && <p className="card p-8 text-center text-sm text-zinc-500">Aún no hay televisiones guardadas.</p>}
         </div>
       </Section>
+
+      <NetworksCard />
 
       <SmartThingsCard onDevices={setStDevices} />
       <ThemeCard />

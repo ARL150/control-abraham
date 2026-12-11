@@ -5,10 +5,11 @@ import { logger } from '../logger.js';
 import { store, type SavedTv } from '../store.js';
 import { fetchDeviceInfo, powerFromInfo, type DeviceInfo, type PowerState } from './deviceInfo.js';
 import { ALLOWED_KEYS, type KeyCmd } from './keys.js';
+import { LegacyRemote, completePairing, startPairing } from './legacy.js';
 
 export const APP_NAME = 'Samsung TV Hub';
 
-export type ConnStatus = 'disconnected' | 'connecting' | 'awaiting_authorization' | 'connected' | 'error';
+export type ConnStatus = 'disconnected' | 'connecting' | 'awaiting_authorization' | 'awaiting_pin' | 'connected' | 'error';
 
 export interface TvRuntimeState {
   status: ConnStatus;
@@ -18,6 +19,8 @@ export interface TvRuntimeState {
   lastError: string | null;
   port: number | null;
   imeActive: boolean;
+  /** websocket: TVs 2016+; encrypted: TVs 2014-2015 vinculadas con PIN. */
+  protocol: 'websocket' | 'encrypted' | null;
   info: DeviceInfo | null;
 }
 
@@ -52,10 +55,12 @@ export class SamsungTv extends EventEmitter {
     lastError: null,
     port: null,
     imeActive: false,
+    protocol: null,
     info: null,
   };
 
   private ws: WebSocket | null = null;
+  private legacy: LegacyRemote | null = null;
   private manualDisconnect = false;
   private connecting: Promise<void> | null = null;
   private waiters = new Map<string, Set<(msg: any) => void>>();
@@ -131,8 +136,8 @@ export class SamsungTv extends EventEmitter {
         this.state.reachable &&
         this.state.powerState === 'on' &&
         (this.state.status === 'disconnected' || this.state.status === 'error') &&
-        // Solo reconecta solo si ya fue autorizada, para no llenar la TV de avisos.
-        (Boolean(saved.token) || saved.port === 8001);
+        // Solo reconecta si ya fue autorizada, para no llenar la TV de avisos.
+        (this.state.info?.legacy ? Boolean(saved.encToken && saved.encSessionId) : Boolean(saved.token) || saved.port === 8001);
       if (canAutoConnect) {
         logger.info('tv', `Reconexión automática con ${this.label}…`, this.id);
         this.connect().catch(() => {});
@@ -157,7 +162,7 @@ export class SamsungTv extends EventEmitter {
   /** Olvida el token y vuelve a pedir autorización en la TV. */
   async reauthorize() {
     this.closeSocket(null);
-    store.updateTv(this.id, { token: undefined, port: undefined });
+    store.updateTv(this.id, { token: undefined, port: undefined, encToken: undefined, encSessionId: undefined });
     logger.info('tv', `Token eliminado; se pedirá autorización de nuevo a ${this.label}.`, this.id);
     return this.connect();
   }
@@ -182,6 +187,8 @@ export class SamsungTv extends EventEmitter {
     }
     this.setState({ reachable: true, info, powerState: powerFromInfo(info), lastSeen: new Date().toISOString() });
 
+    if (info.legacy) return this.connectLegacy();
+
     const preferred: (8001 | 8002)[] = info.tokenAuthSupport === false ? [8001, 8002] : [8002, 8001];
     const ports = saved.port ? [saved.port, ...preferred.filter((p) => p !== saved.port)] : preferred;
 
@@ -199,6 +206,57 @@ export class SamsungTv extends EventEmitter {
     }
     this.setState({ status: 'error', lastError: lastErr.message });
     throw lastErr;
+  }
+
+  // ───────── TVs 2014-2015: emparejamiento con PIN + canal cifrado ─────────
+
+  private async connectLegacy() {
+    const { ip, encToken, encSessionId } = this.saved;
+    if (!encToken || !encSessionId) {
+      await startPairing(ip);
+      this.setState({ status: 'awaiting_pin', protocol: 'encrypted', lastError: null });
+      logger.info('tv', `Tu TV (${this.state.info?.modelName ?? 'modelo 2014-2015'}) se vincula con PIN: escribe el número que aparece en la pantalla.`, this.id);
+      return;
+    }
+    const remote = new LegacyRemote(ip, encToken, encSessionId);
+    try {
+      await remote.open();
+    } catch (e) {
+      const err = e instanceof HubError ? e : new HubError(String(e), 502);
+      this.setState({ status: 'error', lastError: err.message });
+      throw err;
+    }
+    remote.onClose = () => {
+      if (this.legacy !== remote) return;
+      this.legacy = null;
+      const unexpected = !this.manualDisconnect;
+      this.setState({ status: 'disconnected', port: null, lastError: unexpected ? 'La TV cerró la conexión.' : null });
+      if (unexpected) logger.warn('tv', `La TV cerró el canal cifrado (${this.label}).`, this.id);
+    };
+    this.legacy = remote;
+    this.setState({ status: 'connected', protocol: 'encrypted', port: 8000, lastError: null });
+    logger.info('tv', `Conectado a ${this.label} por el canal cifrado (2014-2015).`, this.id);
+  }
+
+  /** Muestra de nuevo el PIN en la TV. */
+  async showPin() {
+    await startPairing(this.saved.ip);
+    this.manualDisconnect = false;
+    this.setState({ status: 'awaiting_pin', protocol: 'encrypted', lastError: null });
+    logger.info('tv', 'PIN mostrado en la TV.', this.id);
+  }
+
+  async submitPin(pin: string) {
+    if (this.state.status !== 'awaiting_pin') await this.showPin();
+    try {
+      const creds = await completePairing(this.saved.ip, pin.trim());
+      store.updateTv(this.id, { encToken: creds.token, encSessionId: creds.sessionId });
+      logger.info('tv', 'PIN aceptado. TV vinculada y credenciales guardadas.', this.id);
+    } catch (e) {
+      logger.warn('tv', `Emparejamiento fallido: ${(e as Error).message}`, this.id);
+      throw e;
+    }
+    await this.connectLegacy();
   }
 
   private openSocket(port: 8001 | 8002): Promise<void> {
@@ -278,11 +336,16 @@ export class SamsungTv extends EventEmitter {
       this.setState({ status: 'disconnected', imeActive: false, port: null, lastError: unexpected ? 'La TV cerró la conexión.' : null });
       if (unexpected) logger.warn('tv', `La TV cerró la conexión (${this.label}).`, this.id);
     });
-    this.setState({ status: 'connected', port, lastError: null });
+    this.setState({ status: 'connected', protocol: 'websocket', port, lastError: null });
     logger.info('tv', `Conectado a ${this.label} por el puerto ${port}.`, this.id);
   }
 
   private closeSocket(reason: string | null) {
+    if (this.legacy) {
+      const legacy = this.legacy;
+      this.legacy = null;
+      legacy.close();
+    }
     const ws = this.ws;
     this.ws = null;
     if (ws) {
@@ -320,7 +383,8 @@ export class SamsungTv extends EventEmitter {
   }
 
   get isConnected() {
-    return this.state.status === 'connected' && this.ws?.readyState === WebSocket.OPEN;
+    if (this.state.status !== 'connected') return false;
+    return this.legacy ? this.legacy.isOpen : this.ws?.readyState === WebSocket.OPEN;
   }
 
   private send(payload: object) {
@@ -332,6 +396,11 @@ export class SamsungTv extends EventEmitter {
 
   sendKey(key: string, cmd: KeyCmd = 'Click') {
     if (!ALLOWED_KEYS.has(key)) throw new HubError(`Tecla no permitida: ${key}`, 400);
+    if (this.legacy) {
+      if (!this.isConnected) throw new HubError('La TV no está conectada. Pulsa "Conectar" primero.', 409);
+      this.legacy.sendKey(key);
+      return;
+    }
     this.send({
       method: 'ms.remote.control',
       params: { Cmd: cmd, DataOfCmd: key, Option: 'false', TypeOfRemote: 'SendRemoteKey' },
@@ -342,6 +411,7 @@ export class SamsungTv extends EventEmitter {
   /** Escribe texto en el teclado en pantalla de la TV (requiere un campo de texto activo). */
   sendText(text: string) {
     if (!text) throw new HubError('Texto vacío', 400);
+    if (this.legacy) throw new HubError('Tu TV (2014-2015) no permite enviar texto desde fuera; usa las flechas y OK en su teclado en pantalla.', 501);
     this.send({
       method: 'ms.remote.control',
       params: { Cmd: Buffer.from(text, 'utf8').toString('base64'), DataOfCmd: 'base64', TypeOfRemote: 'SendInputString' },
@@ -353,7 +423,7 @@ export class SamsungTv extends EventEmitter {
   // ───────────────────────── Aplicaciones ─────────────────────────
 
   async getInstalledApps(): Promise<InstalledApp[] | null> {
-    if (!this.isConnected) return null;
+    if (!this.isConnected || this.legacy) return null;
     const wait = this.waitFor('ed.installedApp.get', 6000);
     this.send({ method: 'ms.channel.emit', params: { event: 'ed.installedApp.get', to: 'host' } });
     const res = await wait;

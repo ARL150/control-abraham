@@ -12,21 +12,23 @@ export interface CatalogApp {
   appIds: string[];
   /** Coincidencia por nombre en la lista de apps instaladas. */
   match: RegExp;
+  /** Nombre DIAL (http://IP:8080/ws/apps/NOMBRE), usado por las TVs 2014-2015. */
+  dial?: string;
   note?: string;
 }
 
 export const CATALOG: CatalogApp[] = [
-  { id: 'youtube', name: 'YouTube', appIds: ['111299001912'], match: /^youtube$/i },
-  { id: 'netflix', name: 'Netflix', appIds: ['3201907018807', '11101200001'], match: /^netflix$/i },
+  { id: 'youtube', name: 'YouTube', appIds: ['111299001912'], match: /^youtube$/i, dial: 'YouTube' },
+  { id: 'netflix', name: 'Netflix', appIds: ['3201907018807', '11101200001'], match: /^netflix$/i, dial: 'Netflix' },
   { id: 'spotify', name: 'Spotify', appIds: ['3201606009684'], match: /^spotify/i },
   { id: 'disney', name: 'Disney+', appIds: ['3201901017640'], match: /^disney\s*\+|^disney plus/i },
-  { id: 'prime', name: 'Prime Video', appIds: ['3201910019365', '3201512006785'], match: /prime video/i },
-  { id: 'max', name: 'Max', appIds: ['3201601007230'], match: /^(hbo\s*)?max$|^hbo max/i, note: 'Disponible según región.' },
+  { id: 'prime', name: 'Prime Video', appIds: ['3201910019365', '3201512006785'], match: /prime video/i, dial: 'Amazon' },
+  { id: 'max', name: 'Max', appIds: ['3201601007230'], match: /^(hbo\s*)?max$|^hbo max|^hbo go/i, dial: 'HBOGO', note: 'Disponible según región.' },
   { id: 'appletv', name: 'Apple TV', appIds: ['3201807016597'], match: /^apple tv/i, note: 'Requiere TV 2018 o posterior.' },
   { id: 'twitch', name: 'Twitch', appIds: ['3202203026841'], match: /^twitch/i },
   { id: 'tvplus', name: 'Samsung TV Plus', appIds: ['3201707014489'], match: /tv plus/i, note: 'Algunas versiones son app de sistema y no aceptan lanzamiento externo.' },
   { id: 'crunchyroll', name: 'Crunchyroll', appIds: [], match: /crunchyroll/i, note: 'Su ID varía por región: se detecta desde la lista de tu TV.' },
-  { id: 'plex', name: 'Plex', appIds: ['3201512006963'], match: /^plex$/i },
+  { id: 'plex', name: 'Plex', appIds: ['3201512006963'], match: /^plex$/i, dial: 'Plex' },
 ];
 
 export function catalogMeta() {

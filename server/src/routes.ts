@@ -50,6 +50,16 @@ router.post('/tvs/:id/authorize', h(async (req) => {
   await tv.reauthorize();
   return { ok: true, state: tv.snapshot() };
 }));
+router.post('/tvs/:id/pair/start', h(async (req) => {
+  const tv = manager.get(param(req, 'id'));
+  await tv.showPin();
+  return { ok: true, state: tv.snapshot() };
+}));
+router.post('/tvs/:id/pair/pin', h(async (req) => {
+  const tv = manager.get(param(req, 'id'));
+  await tv.submitPin(String(req.body?.pin ?? ''));
+  return { ok: true, state: tv.snapshot() };
+}));
 router.post('/tvs/:id/disconnect', h((req) => {
   const tv = manager.get(param(req, 'id'));
   tv.disconnect();

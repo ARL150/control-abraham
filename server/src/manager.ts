@@ -10,7 +10,7 @@ import { fetchDeviceInfo } from './tv/deviceInfo.js';
 import { SamsungTv, type LaunchResult } from './tv/samsungTv.js';
 import { sendWakeOnLan } from './tv/wol.js';
 
-export type AppStatus = 'installed' | 'not_installed' | 'unknown';
+export type AppStatus = 'installed' | 'not_installed' | 'unsupported' | 'unknown';
 
 export interface ResolvedApp {
   id: string;
@@ -22,7 +22,7 @@ export interface ResolvedApp {
 }
 
 export interface AppsResult {
-  source: 'installed-list' | 'rest' | 'none';
+  source: 'installed-list' | 'rest' | 'dial' | 'none';
   checkedAt: string;
   apps: ResolvedApp[];
 }
@@ -52,8 +52,8 @@ class TvManager extends EventEmitter {
   }
 
   publicTv(saved: SavedTv) {
-    const { token, ...rest } = saved;
-    return { ...rest, authorized: Boolean(token), state: this.tvs.get(saved.id)?.snapshot() ?? null };
+    const { token, encToken, encSessionId, ...rest } = saved;
+    return { ...rest, authorized: Boolean(token || (encToken && encSessionId)), state: this.tvs.get(saved.id)?.snapshot() ?? null };
   }
 
   snapshot() {
@@ -164,6 +164,11 @@ class TvManager extends EventEmitter {
     if (cached && !force && Date.now() - Date.parse(cached.checkedAt) < 60_000) return cached;
 
     let result: AppsResult;
+    if (tv.state.info?.legacy && tv.state.reachable) {
+      result = await this.resolveLegacyApps(tv);
+      this.appsCache.set(id, result);
+      return result;
+    }
     const installed = tv.isConnected ? await tv.getInstalledApps().catch(() => null) : null;
 
     if (installed) {
@@ -212,12 +217,43 @@ class TvManager extends EventEmitter {
     return result;
   }
 
+  /** TVs 2014-2015: las apps se abren por DIAL (puerto 8080); se verifican por DIAL y REST. */
+  private async resolveLegacyApps(tv: SamsungTv): Promise<AppsResult> {
+    const ip = tv.saved.ip;
+    const dialStatus = async (name: string) => {
+      try {
+        const res = await fetch(`http://${ip}:8080/ws/apps/${name}`, { signal: AbortSignal.timeout(2500) });
+        return res.status;
+      } catch {
+        return 0;
+      }
+    };
+    const apps: ResolvedApp[] = [];
+    for (const app of CATALOG) {
+      if (app.dial && (await dialStatus(app.dial)) === 200) {
+        apps.push({ id: app.id, name: app.name, appId: app.dial, status: 'installed', reason: 'Disponible en tu TV (se abre por DIAL).' });
+        continue;
+      }
+      let installedId: string | null = null;
+      for (const candidate of app.appIds) {
+        if ((await tv.restAppStatus(candidate)) === 'installed') { installedId = candidate; break; }
+      }
+      apps.push(
+        installedId
+          ? { id: app.id, name: app.name, appId: installedId, status: 'unsupported', reason: 'Está instalada, pero tu TV (2014-2015) no permite abrirla desde fuera. Ábrela con el control.' }
+          : { id: app.id, name: app.name, appId: null, status: 'not_installed', reason: 'No disponible en tu TV (los modelos 2014-2015 no tienen esta app o no la exponen).' },
+      );
+    }
+    return { source: 'dial', checkedAt: new Date().toISOString(), apps };
+  }
+
   async launchApp(id: string, catalogId: string): Promise<LaunchResult & { app: string }> {
     const tv = this.get(id);
     const app = CATALOG.find((a) => a.id === catalogId);
     if (!app) throw new HubError('Aplicación desconocida.', 404);
     const resolved = (await this.resolveApps(id)).apps.find((a) => a.id === catalogId)!;
 
+    if (resolved.status === 'unsupported') throw new HubError(`${app.name}: ${resolved.reason}`, 501);
     if (resolved.status === 'not_installed') {
       throw new HubError(`${app.name} no está instalada en ${tv.saved.name}. ${app.note ?? ''}`.trim(), 404);
     }
@@ -225,6 +261,24 @@ class TvManager extends EventEmitter {
 
     logger.info('apps', `Abriendo ${app.name} (${resolved.appId})…`, id);
     try {
+      if (tv.state.info?.legacy) {
+        let res: Response;
+        try {
+          res = await fetch(`http://${tv.saved.ip}:8080/ws/apps/${resolved.appId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'text/plain; charset="utf-8"' },
+            body: '',
+            signal: AbortSignal.timeout(8000),
+          });
+        } catch {
+          throw new HubError('La TV no respondió a la orden DIAL. ¿Está encendida?', 504);
+        }
+        if (res.status === 200 || res.status === 201) {
+          logger.info('apps', `${app.name} abierta por DIAL.`, id);
+          return { app: app.name, ok: true, confirmed: true, method: 'rest', message: 'La TV abrió la aplicación.' };
+        }
+        throw new HubError(`La TV rechazó abrir ${app.name} (HTTP ${res.status}).`, 502);
+      }
       if (!tv.isConnected && !tv.state.reachable) {
         const stId = tv.saved.smartthingsDeviceId;
         if (stId && smartthings.isConfigured()) {

@@ -9,6 +9,7 @@ import { Spinner } from './ui';
 
 const BADGES = {
   installed: { label: 'Disponible', cls: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' },
+  unsupported: { label: 'Solo con control', cls: 'bg-sky-500/10 text-sky-700 dark:text-sky-300' },
   not_installed: { label: 'No instalada', cls: 'bg-zinc-500/10 text-zinc-500' },
   unknown: { label: 'Sin verificar', cls: 'bg-amber-500/10 text-amber-700 dark:text-amber-300' },
 };
@@ -19,11 +20,11 @@ export default function AppTile({
   const [launching, setLaunching] = useState(false);
   const status = resolved?.status ?? 'unknown';
   const badge = BADGES[status];
-  const unavailable = status === 'not_installed';
+  const unavailable = status === 'not_installed' || status === 'unsupported';
 
   const open = async () => {
     if (!tvId) return toast('error', 'Agrega una TV primero', 'Ve a Configuración para buscar tu televisión.');
-    if (unavailable) return toast('error', `${app.name} no está disponible`, resolved?.reason ?? app.note ?? undefined);
+    if (unavailable) return toast(status === 'unsupported' ? 'info' : 'error', status === 'unsupported' ? app.name : `${app.name} no está disponible`, resolved?.reason ?? app.note ?? undefined);
     if (!canLaunch) return toast('error', 'La TV no está lista', 'Enciende y conecta la TV para abrir aplicaciones.');
     setLaunching(true);
     await hub.launch(tvId, app.id);

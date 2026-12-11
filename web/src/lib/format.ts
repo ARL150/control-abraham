@@ -13,6 +13,8 @@ export function tvStatus(tv: Tv | null, backend: BackendStatus): { label: string
   switch (s.status) {
     case 'connected':
       return s.powerState === 'standby' ? { label: 'Conectada · en espera', tone: 'amber' } : { label: 'Conectada', tone: 'green' };
+    case 'awaiting_pin':
+      return { label: 'Escribe el PIN de la TV', tone: 'amber', pulse: true };
     case 'awaiting_authorization':
       return { label: 'Acepta el aviso en la TV', tone: 'amber', pulse: true };
     case 'connecting':

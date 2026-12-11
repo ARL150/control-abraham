@@ -77,9 +77,19 @@ export function DPad({ send, disabled, size = 'lg' }: { send: SendKey; disabled?
   );
 }
 
-function VirtualKeyboard({ tvId, imeActive, disabled }: { tvId: string; imeActive: boolean; disabled: boolean }) {
+function VirtualKeyboard({ tvId, imeActive, disabled, legacy }: { tvId: string; imeActive: boolean; disabled: boolean; legacy: boolean }) {
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  if (legacy) {
+    return (
+      <div className="space-y-3">
+        <p className="rounded-2xl bg-zinc-100 p-4 text-sm text-zinc-500 dark:bg-zinc-800">
+          Tu TV (modelo 2014-2015) no permite recibir texto desde fuera. Usa las flechas y OK sobre su teclado en pantalla.
+        </p>
+        <DPad send={(k) => !disabled && void hub.key(tvId, k)} disabled={disabled} size="sm" />
+      </div>
+    );
+  }
   const submit = async () => {
     if (!text.trim()) return;
     setSending(true);
@@ -248,7 +258,7 @@ export default function Remote() {
             <RButton k="KEY_CH_LIST" send={send} disabled={disabled} label="Lista de canales" className="h-16 text-xs font-semibold">CH LIST</RButton>
           </div>
         ) : (
-          <VirtualKeyboard tvId={tv.id} imeActive={Boolean(tv.state?.imeActive)} disabled={disabled} />
+          <VirtualKeyboard tvId={tv.id} imeActive={Boolean(tv.state?.imeActive)} disabled={disabled} legacy={Boolean(tv.state?.info?.legacy)} />
         )}
 
         <div className="grid grid-cols-4 gap-2">

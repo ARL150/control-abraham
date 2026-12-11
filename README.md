@@ -47,7 +47,7 @@ npm start          # sirve la web y la API en http://<tu-ip>:4000
 
 1. Enciende la TV.
 2. Ve a **Ajustes › Buscar televisiones Samsung**, o escribe la IP de la TV (en la TV: *Configuración › General › Red › Estado de red*).
-3. Pulsa **Conectar** y, en la TV, elige **Permitir** en el aviso "Samsung TV Hub". El token se guarda y no se vuelve a pedir.
+3. Pulsa **Conectar** y, en la TV, elige **Permitir** en el aviso "Samsung TV Hub". En modelos 2014-2015 la TV muestra un PIN que escribes en la web. El token se guarda y no se vuelve a pedir.
 4. Para encender la TV desde la web, activa en la TV *Configuración › General › Red › Configuración experta › **Encender con dispositivo móvil*** (Wake-on-LAN). La MAC se detecta sola al conectar.
 
 Si rechazaste el aviso por error: *Configuración › General › Administrador de dispositivos externos › Administrador de conexión de dispositivos*, y luego pulsa **Reautorizar** en Ajustes.
@@ -64,6 +64,7 @@ Si rechazaste el aviso por error: *Configuración › General › Administrador 
 | Abrir apps | `ed.apps.launch` (`DEEP_LINK`/`NATIVE_LAUNCH` según `app_type`); si no hay confirmación, `POST :8001/api/v2/applications/{id}`; si la TV no responde, SmartThings `custom.launchapp` |
 | Encender | Wake-on-LAN a la MAC, más SmartThings `switch.on` si está configurado; luego se comprueba que la TV responda |
 | Apagar | `KEY_POWER` (o SmartThings `switch.off`); luego se comprueba que la TV pase a espera |
+| TVs 2014-2015 | Emparejamiento con PIN (`:8080/ws/pairing`), teclas cifradas por socket.io (`:8000`), apps por DIAL (`:8080/ws/apps/NOMBRE`) |
 | Descubrir TVs | SSDP M-SEARCH (`urn:samsung.com:device:RemoteControlReceiver:1`, DIAL) + escaneo de la subred /24 en el puerto 8001 |
 
 ### Compatibilidad de las aplicaciones
@@ -90,6 +91,7 @@ Samsung no publica una lista oficial de IDs. El catálogo (`server/src/tv/apps.t
 
 ### Diferencias por modelo y firmware
 
+- **2014-2015 (series H/J, p. ej. UN48J6400):** no aceptan el control por WebSocket de los modelos nuevos. La app lo detecta sola por el modelo (`15_…`) y usa el protocolo cifrado: al pulsar **Conectar**, la TV muestra un **PIN de 4 dígitos** que escribes una sola vez en la web. Las teclas viajan cifradas con AES por el puerto 8000 y las apps se abren por **DIAL** (puerto 8080): YouTube, Netflix, Prime Video, HBO y Plex. Estos modelos no permiten enviar texto ni abrir otras apps instaladas (como Spotify) desde fuera; esas aparecen como "Solo con control".
 - **2016-2017 (Tizen 2.x-3.x):** WebSocket en el puerto 8001, sin token; no informan `PowerState`.
 - **2018 en adelante:** puerto 8002 con token (requiere aceptar el aviso una vez).
 - **2019 en adelante:** informan `PowerState` (`on`/`standby`), así que se distingue entre "encendida" y "en espera".
@@ -114,6 +116,7 @@ server/src/
   tv/samsungTv.ts    Protocolo Samsung (WebSocket + REST)
   tv/discovery.ts    SSDP/UPnP + escaneo de red
   tv/apps.ts         Catálogo de apps e IDs Tizen
+  tv/legacy.ts       Protocolo cifrado 2014-2015 (PIN + AES), ver THIRD_PARTY_NOTICES.md
   tv/wol.ts          Wake-on-LAN
   smartthings.ts     API SmartThings
 web/src/

@@ -1,4 +1,4 @@
-export type ConnStatus = 'disconnected' | 'connecting' | 'awaiting_authorization' | 'connected' | 'error';
+export type ConnStatus = 'disconnected' | 'connecting' | 'awaiting_authorization' | 'awaiting_pin' | 'connected' | 'error';
 export type PowerState = 'on' | 'standby' | 'unreachable' | 'unknown';
 
 export interface TvState {
@@ -9,7 +9,8 @@ export interface TvState {
   lastError: string | null;
   port: number | null;
   imeActive: boolean;
-  info: { name: string; modelName?: string; os?: string; resolution?: string; networkType?: string; frameTv?: boolean; firmware?: string } | null;
+  protocol: 'websocket' | 'encrypted' | null;
+  info: { name: string; modelName?: string; os?: string; resolution?: string; networkType?: string; frameTv?: boolean; firmware?: string; year?: number; legacy?: boolean } | null;
 }
 
 export interface Tv {
@@ -28,9 +29,9 @@ export interface Tv {
 
 export interface CatalogEntry { id: string; name: string; appIds: string[]; note: string | null }
 
-export type AppStatus = 'installed' | 'not_installed' | 'unknown';
+export type AppStatus = 'installed' | 'not_installed' | 'unsupported' | 'unknown';
 export interface ResolvedApp { id: string; name: string; appId: string | null; appType?: number; status: AppStatus; reason: string }
-export interface AppsResult { source: 'installed-list' | 'rest' | 'none'; checkedAt: string; apps: ResolvedApp[] }
+export interface AppsResult { source: 'installed-list' | 'rest' | 'dial' | 'none'; checkedAt: string; apps: ResolvedApp[] }
 
 export interface LogEntry { id: number; ts: string; level: 'info' | 'warn' | 'error' | 'debug'; scope: string; message: string; tvId?: string }
 

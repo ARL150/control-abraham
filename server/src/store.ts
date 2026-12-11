@@ -14,6 +14,9 @@ export interface SavedTv {
   /** Puerto WebSocket que funcionó la última vez (8002 seguro / 8001 modelos antiguos). */
   port?: 8001 | 8002;
   autoReconnect: boolean;
+  /** Credenciales del protocolo cifrado (TVs 2014-2015 vinculadas con PIN). */
+  encToken?: string;
+  encSessionId?: string;
   smartthingsDeviceId?: string;
   addedAt: string;
 }

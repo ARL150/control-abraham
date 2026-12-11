@@ -12,6 +12,7 @@ type Filter = 'all' | 'available' | 'favorites';
 
 const SOURCE_TEXT = {
   'installed-list': 'Verificado con la lista de apps instaladas en tu TV.',
+  dial: 'Verificado con tu TV (modelo 2014-2015: las apps se abren por DIAL).',
   rest: 'Verificado consultando la TV app por app (conecta la TV para una verificación completa).',
   none: 'La TV no responde: la compatibilidad no se puede verificar ahora.',
 };

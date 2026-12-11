@@ -36,6 +36,8 @@ const vibrate = (ms = 12) => {
 export const hub = {
   connect: (id: string) => run(() => api(`/tvs/${id}/connect`, { method: 'POST' }), 'No se pudo conectar'),
   authorize: (id: string) => run(() => api(`/tvs/${id}/authorize`, { method: 'POST' }), 'No se pudo autorizar'),
+  showPin: (id: string) => run(() => api(`/tvs/${id}/pair/start`, { method: 'POST' }), 'No se pudo mostrar el PIN'),
+  submitPin: (id: string, pin: string) => run(() => api(`/tvs/${id}/pair/pin`, { method: 'POST', body: { pin } }), 'No se pudo vincular'),
   disconnect: (id: string) => run(() => api(`/tvs/${id}/disconnect`, { method: 'POST' }), 'No se pudo desconectar'),
 
   key: (id: string, key: string, cmd: 'Click' | 'Press' | 'Release' = 'Click') => {

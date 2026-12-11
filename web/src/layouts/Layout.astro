@@ -4,6 +4,7 @@ import { ClientRouter } from 'astro:transitions';
 import { Gamepad2, House, LayoutGrid, Settings, Tv } from 'lucide-react';
 import Header from '../components/Header';
 import Toaster from '../components/Toaster';
+import PinDialog from '../components/PinDialog';
 
 interface Props {
   title?: string;
@@ -100,5 +101,6 @@ const nav = [
     </nav>
 
     <Toaster client:load transition:persist="toaster" />
+    <PinDialog client:load transition:persist="pin" />
   </body>
 </html>

@@ -12,6 +12,10 @@ export interface DeviceInfo {
   resolution?: string;
   networkType?: string;
   firmware?: string;
+  /** Año del modelo deducido de device.model (p. ej. "15_HAWKM" → 2015). */
+  year?: number;
+  /** TVs 2014-2015: necesitan emparejamiento con PIN y protocolo cifrado. */
+  legacy: boolean;
 }
 
 /** Limpia el nombre "[TV] Samsung Q60 Series (55)" → "Samsung Q60 Series (55)". */
@@ -42,10 +46,17 @@ export async function fetchDeviceInfo(ip: string, timeoutMs = 2500): Promise<Dev
       resolution: d?.resolution,
       networkType: d?.networkType,
       firmware: j?.version,
+      year: modelYear(d?.model),
+      legacy: (modelYear(d?.model) ?? 2099) <= 2015,
     };
   } catch {
     return null;
   }
+}
+
+function modelYear(model?: string): number | undefined {
+  const m = /^(\d{2})_/.exec(model ?? '');
+  return m ? 2000 + Number(m[1]) : undefined;
 }
 
 /**

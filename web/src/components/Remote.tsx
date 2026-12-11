@@ -8,6 +8,7 @@ import { cx, isBusy, isConnected } from '../lib/format';
 import { activeTv, ensureHub, toast, useHub } from '../lib/store';
 import { Spinner } from './ui';
 import { ScreenChips } from './Screens';
+import TvIcon from './TvIcon';
 
 type SendKey = (key: string) => void;
 
@@ -278,7 +279,7 @@ export default function Remote() {
       <>
         <ScreenChips />
         <div className="animate-rise mx-auto max-w-md space-y-5 rounded-[36px] bg-gradient-to-b from-[#24262f] to-[#0c0d12] p-8 text-center text-white ring-1 ring-white/10">
-          <span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-white/10 text-3xl">{tv.icon ?? '📺'}</span>
+          <span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-white/10"><TvIcon icon={tv.icon} className="size-8" /></span>
           <div>
             <p className="text-xl font-bold">{tv.name}</p>
             <p className="mt-2 text-sm text-white/60">Esta pantalla ({tv.vendor ?? tv.brandLabel}) solo permite abrir apps desde la red con DIAL. Su fabricante no abre las teclas (volumen, flechas) a otras apps.</p>

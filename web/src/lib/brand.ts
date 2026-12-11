@@ -18,7 +18,6 @@ export const COMPAT: { name: string; level: 'full' | 'apps'; how: string }[] = [
   { name: 'Hisense VIDAA, Fire TV, Chromecast, decodificadores', level: 'apps', how: 'Abre apps compatibles con DIAL' },
 ];
 
-export const TV_ICONS = ['📺', '🛋️', '🛏️', '🍳', '🎮', '🏋️', '👶', '🏢', '🌴', '🎬'];
 export const ROOMS = ['Sala', 'Recámara', 'Cocina', 'Estudio', 'Comedor', 'Terraza', 'Cuarto de juegos', 'Oficina'];
 
 export const tvSubtitle = (tv: Tv) => [tv.room, BRANDS[tv.brand]?.short ?? tv.brandLabel].filter(Boolean).join(' · ');

@@ -4,12 +4,15 @@ import { hub } from '../lib/api';
 import { cx, isBusy, isConnected, powerLabel, tvStatus } from '../lib/format';
 import { ensureHub, toast, useHub } from '../lib/store';
 import type { DiscoveredTv, Tv as TvT } from '../lib/types';
-import { BRANDS, COMPAT, ROOMS, TV_ICONS } from '../lib/brand';
+import { BRANDS, COMPAT, ROOMS } from '../lib/brand';
+import TvIcon, { TV_ICON_SET } from './TvIcon';
 import InstallCard from './InstallCard';
+import Softnext from './Softnext';
 import { Section, Spinner, StatusPill, Toggle } from './ui';
 
-function AddTv() {
+export function AddTv({ bare = false }: { bare?: boolean }) {
   const s = useHub();
+  const [mode, setMode] = useState<'scan' | 'ip'>('scan');
   const [ip, setIp] = useState('');
   const [name, setName] = useState('');
   const [adding, setAdding] = useState<string | null>(null);
@@ -24,7 +27,7 @@ function AddTv() {
       toast('success', `${tv.name} guardada`, tv.brand === 'dial' ? 'Ya puedes abrir apps en ella.' : 'Ahora pulsa "Conectar" y acepta el aviso en la TV si aparece.');
       setIp('');
       setName('');
-      setFound((f) => f?.map((d) => (d.ip === addr ? { ...d, saved: true } : d)) ?? null);
+      setFound((f) => f?.map((x) => (x.ip === addr ? { ...x, saved: true } : x)) ?? null);
     }
   };
 
@@ -40,75 +43,108 @@ function AddTv() {
     if (new URLSearchParams(location.search).get('discover') === '1' && s.backend === 'online') void scan();
   }, [s.backend === 'online']);
 
-  return (
-    <Section title="Agregar televisión">
-      <div className="grid gap-4 lg:grid-cols-2">
-        <div className="card space-y-4 p-6">
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-brand-500/10 text-brand-600 dark:text-blue-400"><Radar className="size-5" /></span>
-            <div>
-              <p className="font-semibold">Buscar en la red</p>
-              <p className="text-sm text-zinc-500">Samsung, LG, Roku TV, Android TV y más.</p>
-            </div>
+  const pending = found?.filter((d) => !d.saved) ?? [];
+
+  const body = (
+      <div className={cx('overflow-hidden', !bare && 'card')}>
+        {/* Selector de modo */}
+        <div className="border-b border-black/5 p-2 dark:border-white/5">
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-black/[0.04] p-1 dark:bg-white/[0.05]">
+            {([['scan', Radar, 'Buscar en mi WiFi'], ['ip', Pencil, 'Escribir IP']] as const).map(([m, Icon, label]) => (
+              <button
+                key={m}
+                onClick={() => setMode(m)}
+                className={cx('flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition-all duration-300', mode === m ? 'bg-white text-zinc-900 shadow-sm dark:bg-zinc-700 dark:text-white' : 'text-zinc-500')}
+              >
+                <Icon className="size-4" /> {label}
+              </button>
+            ))}
           </div>
-          <button className="btn-primary w-full" onClick={scan} disabled={scanning || s.backend !== 'online'}>
-            {scanning ? <><Spinner /> Buscando (≈5 s)…</> : <><Radar className="size-4" /> Buscar pantallas</>}
-          </button>
-          {found && found.filter((d) => !d.saved).length > 1 && (
-            <button
-              className="btn-soft w-full"
-              disabled={!!adding}
-              onClick={async () => { for (const d of found.filter((x) => !x.saved)) await add(d.ip, undefined, d); }}
-            >
-              <Plus className="size-4" /> Agregar todas ({found.filter((d) => !d.saved).length})
-            </button>
-          )}
-          {found && (
-            <ul className="space-y-2">
-              {found.length === 0 && (
-                <li className="rounded-2xl bg-zinc-100 p-4 text-sm text-zinc-500 dark:bg-zinc-800">
-                  No se encontró ninguna TV. Comprueba que esté encendida y en la misma red WiFi que este equipo, o agrégala por IP
-                  (en la TV: Configuración › General › Red › Estado de red).
-                </li>
-              )}
-              {found.map((d) => (
-                <li key={d.ip} className="flex items-center gap-3 rounded-2xl bg-zinc-100 p-3 dark:bg-zinc-800">
-                  <span className={cx('flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br text-white', BRANDS[d.brand]?.color)}><Tv className="size-5" /></span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{d.name}</p>
-                    <p className="truncate text-xs text-zinc-500">{d.vendor ?? BRANDS[d.brand]?.short} · {d.ip}{d.model ? ` · ${d.model}` : ''}</p>
-                    <p className="truncate text-[11px] text-zinc-400">{BRANDS[d.brand]?.note}</p>
-                  </div>
-                  {d.saved ? (
-                    <span className="flex items-center gap-1 text-xs font-semibold text-emerald-600"><Check className="size-4" /> Guardada</span>
-                  ) : (
-                    <button className="btn-primary shrink-0 px-4 py-2" onClick={() => add(d.ip, undefined, d)} disabled={adding === d.ip}>
-                      {adding === d.ip ? <Spinner /> : <Plus className="size-4" />} Agregar
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
 
-        <form className="card space-y-4 p-6" onSubmit={(e) => { e.preventDefault(); void add(ip, name); }}>
-          <div className="flex items-center gap-3">
-            <span className="flex size-10 items-center justify-center rounded-2xl bg-zinc-500/10"><Pencil className="size-5" /></span>
-            <div>
-              <p className="font-semibold">Introducir IP manualmente</p>
-              <p className="text-sm text-zinc-500">Se detecta la marca sola (Samsung, LG o Roku).</p>
+        {mode === 'scan' ? (
+          <div className="space-y-4 p-4 sm:p-6">
+            {!found && (
+              <div className="flex flex-col items-center gap-4 py-4 text-center">
+                <div className="relative flex size-28 items-center justify-center">
+                  {scanning && (
+                    <>
+                      <span className="absolute inset-0 animate-ping rounded-full bg-brand-500/20" />
+                      <span className="absolute inset-3 animate-ping rounded-full bg-brand-500/20 [animation-delay:0.4s]" />
+                    </>
+                  )}
+                  <span className="absolute inset-5 rounded-full bg-gradient-to-br from-brand-500/15 to-fuchsia-500/15 ring-1 ring-brand-500/20" />
+                  <span className="relative flex size-14 items-center justify-center rounded-full bg-gradient-to-br from-brand-500 to-fuchsia-600 text-white shadow-lg shadow-brand-600/40">
+                    <Radar className={cx('size-6', scanning && 'animate-spin [animation-duration:2.5s]')} />
+                  </span>
+                </div>
+                <div>
+                  <p className="font-semibold">{scanning ? 'Buscando pantallas…' : 'Encuentra tus teles automáticamente'}</p>
+                  <p className="mt-1 text-sm text-zinc-500">{scanning ? 'Esto tarda unos 5 segundos.' : 'Samsung, LG, Roku TV (Hisense, TCL, Hitachi), Android TV y más.'}</p>
+                </div>
+              </div>
+            )}
+
+            {found && found.length === 0 && (
+              <div className="rounded-2xl bg-zinc-100 p-4 text-sm text-zinc-500 dark:bg-zinc-800">
+                No se encontró ninguna TV. Revisa que esté <b>encendida</b> y en la <b>misma WiFi</b>, o agrégala por IP (en la TV: Configuración › Red › Estado de red).
+              </div>
+            )}
+
+            {found && found.length > 0 && (
+              <ul className="stagger space-y-2.5">
+                {found.map((d) => (
+                  <li key={d.ip} className="flex flex-wrap items-center gap-3 rounded-2xl bg-zinc-100/80 p-3 ring-1 ring-black/[0.03] dark:bg-zinc-800/70 dark:ring-white/5">
+                    <span className={cx('flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-md', BRANDS[d.brand]?.color)}><Tv className="size-5" /></span>
+                    <div className="min-w-0 flex-1 basis-40">
+                      <p className="truncate font-semibold">{d.name}</p>
+                      <p className="truncate text-xs text-zinc-500">{d.vendor ?? BRANDS[d.brand]?.short} · {d.ip}{d.model ? ` · ${d.model}` : ''}</p>
+                      <p className={cx('mt-0.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-bold', d.brand === 'dial' ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300')}>
+                        {d.brand === 'dial' ? 'Solo apps' : 'Control completo'}
+                      </p>
+                    </div>
+                    {d.saved ? (
+                      <span className="flex w-full items-center justify-center gap-1 rounded-xl bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-600 sm:w-auto sm:bg-transparent sm:py-0"><Check className="size-4" /> Guardada</span>
+                    ) : (
+                      <button className="btn-primary w-full px-4 py-2.5 sm:w-auto" onClick={() => add(d.ip, undefined, d)} disabled={adding === d.ip}>
+                        {adding === d.ip ? <Spinner /> : <Plus className="size-4" />} Agregar
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <button className="btn-primary w-full py-3 sm:flex-1" onClick={scan} disabled={scanning || s.backend !== 'online'}>
+                {scanning ? <><Spinner /> Buscando…</> : <><Radar className="size-4" /> {found ? 'Buscar otra vez' : 'Buscar pantallas'}</>}
+              </button>
+              {pending.length > 1 && (
+                <button className="btn-soft w-full py-3 sm:flex-1" disabled={!!adding} onClick={async () => { for (const d of pending) await add(d.ip, undefined, d); }}>
+                  <Plus className="size-4" /> Agregar todas ({pending.length})
+                </button>
+              )}
             </div>
           </div>
-          <input className="input" inputMode="decimal" placeholder="192.168.1.50" value={ip} onChange={(e) => setIp(e.target.value)} required pattern="^\d{1,3}(\.\d{1,3}){3}$" />
-          <input className="input" placeholder="Apodo (opcional), p. ej. La de la sala" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
-          <button className="btn-primary w-full" disabled={!ip || adding === ip}>
-            {adding === ip ? <Spinner /> : <Plus className="size-4" />} Guardar televisión
-          </button>
-        </form>
+        ) : (
+          <form className="space-y-3 p-4 sm:p-6" onSubmit={(e) => { e.preventDefault(); void add(ip, name); }}>
+            <p className="text-sm text-zinc-500">Detectamos la marca sola (Samsung, LG o Roku). La IP está en la TV: Configuración › Red › Estado de red.</p>
+            <label className="block space-y-1.5">
+              <span className="px-1 text-xs font-semibold text-zinc-500">Dirección IP</span>
+              <input className="input text-base" inputMode="decimal" placeholder="192.168.1.50" value={ip} onChange={(e) => setIp(e.target.value)} required pattern="^\d{1,3}(\.\d{1,3}){3}$" autoComplete="off" />
+            </label>
+            <label className="block space-y-1.5">
+              <span className="px-1 text-xs font-semibold text-zinc-500">Apodo (opcional)</span>
+              <input className="input text-base" placeholder="La de la sala" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} />
+            </label>
+            <button className="btn-primary w-full py-3" disabled={!ip || adding === ip}>
+              {adding === ip ? <Spinner /> : <Plus className="size-4" />} Guardar televisión
+            </button>
+          </form>
+        )}
       </div>
-    </Section>
   );
+  return bare ? body : <Section title="Agregar televisión">{body}</Section>;
 }
 
 function TvCard({ tv, stDevices }: { tv: TvT; stDevices: { deviceId: string; label: string }[] | null }) {
@@ -131,23 +167,23 @@ function TvCard({ tv, stDevices }: { tv: TvT; stDevices: { deviceId: string; lab
   ];
 
   return (
-    <div className="card space-y-5 p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className={cx('flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-2xl text-white shadow-lg', BRANDS[tv.brand]?.color)}>{tv.icon ?? <Tv className="size-5" />}</span>
+    <div className="card space-y-5 p-4 sm:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 flex-1 basis-full items-center gap-3 sm:basis-auto">
+          <span className={cx('flex size-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br text-white shadow-lg', BRANDS[tv.brand]?.color)}><TvIcon icon={tv.icon} /></span>
           <form className="flex min-w-0 flex-1 gap-2" onSubmit={(e) => { e.preventDefault(); void hub.updateTv(tv.id, { name }).then((r) => r && toast('success', 'Apodo actualizado')); }}>
             <input className="input py-2 text-lg font-semibold" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Apodo de la TV" />
             {name !== tv.name && <button className="btn-primary px-4" aria-label="Guardar apodo"><Check className="size-4" /></button>}
           </form>
         </div>
-        <StatusPill {...status} />
+        <StatusPill {...status} className="max-sm:ml-[3.75rem]" />
       </div>
 
       <div className="space-y-3 rounded-2xl bg-zinc-100 p-4 dark:bg-zinc-800/60">
         <p className="text-sm font-semibold">Ícono</p>
         <div className="flex flex-wrap gap-1.5">
-          {TV_ICONS.map((ic) => (
-            <button key={ic} onClick={() => hub.updateTv(tv.id, { icon: tv.icon === ic ? null : ic })} className={cx('press flex size-10 items-center justify-center rounded-xl text-xl transition', tv.icon === ic ? 'bg-brand-600 shadow-md ring-2 ring-brand-400' : 'bg-white dark:bg-zinc-900')} aria-label={`Ícono ${ic}`}>{ic}</button>
+          {Object.entries(TV_ICON_SET).map(([key, { icon: Icon, label }]) => (
+            <button key={key} onClick={() => hub.updateTv(tv.id, { icon: tv.icon === key ? null : key })} title={label} aria-label={`Ícono ${label}`} className={cx('press flex size-10 items-center justify-center rounded-xl transition', tv.icon === key ? 'bg-brand-600 text-white shadow-md ring-2 ring-brand-400' : 'bg-white text-zinc-600 dark:bg-zinc-900 dark:text-zinc-300')}><Icon className="size-5" /></button>
           ))}
         </div>
         <p className="pt-1 text-sm font-semibold">Cuarto</p>
@@ -358,10 +394,9 @@ export default function Settings() {
 
       <Logs />
 
-      <footer className="flex flex-col items-center gap-1 pb-4 text-center text-xs text-zinc-500">
-        <p className="text-sm font-semibold text-zinc-700 dark:text-zinc-200">TV Hub</p>
-        <p>Desarrollado por <b className="bg-gradient-to-r from-brand-500 to-fuchsia-500 bg-clip-text text-transparent">Sofnext</b></p>
-      </footer>
+      <Section title="Acerca de">
+        <Softnext variant="card" />
+      </Section>
     </div>
   );
 }

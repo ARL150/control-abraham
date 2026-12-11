@@ -6,8 +6,9 @@
   </defs>
   <rect width="512" height="512" rx="116" fill="url(#bg)"/>
   <rect width="512" height="512" rx="116" fill="url(#glow)"/>
-  <rect x="96" y="132" width="320" height="200" rx="34" fill="url(#scr)" stroke="#fff" stroke-width="18"/>
-  <path d="M226 196 L300 232 L226 268 Z" fill="#fff"/>
-  <path d="M196 384 h120" stroke="#fff" stroke-width="20" stroke-linecap="round"/>
-  <circle cx="380" cy="120" r="30" fill="#34d399" stroke="#fff" stroke-width="12"/>
+  <rect x="96" y="104" width="320" height="200" rx="34" fill="url(#scr)" stroke="#fff" stroke-width="18"/>
+  <path d="M226 168 L300 204 L226 240 Z" fill="#fff"/>
+  <path d="M206 342 h100" stroke="#fff" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="380" cy="92" r="30" fill="#34d399" stroke="#fff" stroke-width="12"/>
+  <text x="256" y="430" text-anchor="middle" fill="#fff" fill-opacity="0.85" font-family="-apple-system, 'SF Pro Display', 'Helvetica Neue', sans-serif" font-size="44" font-weight="600" letter-spacing="1">by softnext</text>
 </svg>

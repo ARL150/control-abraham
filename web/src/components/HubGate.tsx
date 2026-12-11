@@ -121,7 +121,9 @@ export default function HubGate() {
           <li className="flex gap-3"><House className="size-5 shrink-0 text-brand-400" /> La computadora con TV Hub debe estar encendida (se inicia sola como servicio).</li>
           <li className="flex gap-3"><Smartphone className="size-5 shrink-0 text-brand-400" /> Una vez dentro, agrégalo a tu pantalla de inicio para abrirlo como app.</li>
         </ul>
-        <p className="text-center text-xs text-white/35">Desarrollado por <b className="text-white/60">Sofnext</b></p>
+        <a href="https://www.softnext.tech/" target="_blank" rel="noopener" className="mx-auto flex items-center gap-2 rounded-full bg-white/[0.06] py-1.5 pr-4 pl-1.5 text-xs text-white/50 ring-1 ring-white/10 hover:bg-white/10">
+          <img src="/softnext.png" alt="" className="size-6 rounded-lg" /> Desarrollado por <b className="text-white">Softnext</b>
+        </a>
       </div>
     </div>
   );

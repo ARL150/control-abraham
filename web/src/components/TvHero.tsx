@@ -1,10 +1,11 @@
-import { AlertTriangle, Cpu, Link2, Power, Radio, Unlink, Wifi } from 'lucide-react';
+import { AlertTriangle, Moon, Cpu, Link2, Power, Radio, Unlink, Wifi } from 'lucide-react';
 import { useState } from 'react';
 import { hub } from '../lib/api';
 import { cx, isBusy, isConnected, powerLabel, tvStatus } from '../lib/format';
 import type { BackendStatus } from '../lib/store';
 import type { Tv } from '../lib/types';
 import { BRANDS } from '../lib/brand';
+import TvIcon from './TvIcon';
 import { Spinner, StatusPill } from './ui';
 
 function TvIllustration({ on, connected, busy }: { on: boolean; connected: boolean; busy: boolean }) {
@@ -93,12 +94,12 @@ export default function TvHero({ tv, backend }: { tv: Tv; backend: BackendStatus
               <p className="eyebrow truncate text-white/45">{[tv.room, tv.model ?? s?.info?.modelName].filter(Boolean).join(' · ')}</p>
             </div>
             <h1 className="flex min-w-0 items-center gap-3 text-3xl font-bold tracking-tight sm:text-5xl">
-              {tv.icon && <span className="shrink-0 text-[0.85em]" aria-hidden>{tv.icon}</span>}
+              {tv.icon && <TvIcon icon={tv.icon} className="size-[0.8em] shrink-0 text-white/80" />}
               <span className="truncate">{tv.name}</span>
             </h1>
             <div className="flex flex-wrap items-center gap-2">
               <StatusPill {...status} className="bg-white/10! text-white! backdrop-blur" />
-              {tv.sleepAt && <span className="rounded-full bg-indigo-400/20 px-3 py-1 text-xs font-semibold text-indigo-100">🌙 Se apaga {new Date(tv.sleepAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
+              {tv.sleepAt && <span className="flex items-center gap-1.5 rounded-full bg-indigo-400/20 px-3 py-1 text-xs font-semibold text-indigo-100"><Moon className="size-3.5" />Se apaga {new Date(tv.sleepAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>}
             </div>
           </div>
 

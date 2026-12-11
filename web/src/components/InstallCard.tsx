@@ -59,7 +59,7 @@ function Sheet({ platform, onClose }: { platform: Platform; onClose: () => void 
             </li>
           ))}
         </ol>
-        <p className="text-center text-[11px] text-zinc-400">Desarrollado por Sofnext</p>
+        <a href="https://www.softnext.tech/" target="_blank" rel="noopener" className="flex items-center justify-center gap-1.5 text-[11px] text-zinc-400 hover:text-zinc-600"><img src="/softnext.png" alt="" className="size-4 rounded" /> Desarrollado por <b>Softnext</b></a>
       </div>
     </div>,
     document.body,
@@ -83,7 +83,7 @@ export default function InstallCard({ compact = false }: { compact?: boolean }) 
     return (
       <>
         <button onClick={install} className="press flex items-center gap-1.5 rounded-full bg-gradient-to-b from-brand-500 to-brand-600 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-brand-600/30">
-          <Download className="size-3.5" /> Instalar
+          <Download className="size-3.5" /><span className="max-[380px]:hidden">Instalar</span>
         </button>
         {open && <Sheet platform={platform} onClose={() => setOpen(false)} />}
       </>

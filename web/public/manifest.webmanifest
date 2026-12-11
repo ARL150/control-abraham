@@ -1,7 +1,7 @@
 {
   "name": "TV Hub",
   "short_name": "TV Hub",
-  "description": "Controla tus televisiones Samsung, LG, Roku TV y más desde tu celular. Desarrollado por Sofnext.",
+  "description": "Controla tus televisiones Samsung, LG, Roku TV y más desde tu celular. Desarrollado por Softnext.",
   "id": "/",
   "start_url": "/",
   "scope": "/",

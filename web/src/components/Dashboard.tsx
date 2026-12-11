@@ -106,7 +106,7 @@ export default function Dashboard() {
     <div className="space-y-10">
       <div className="animate-rise px-1">
         <p className="eyebrow">{new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
-        <h2 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{greeting} 👋</h2>
+        <h2 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{greeting}</h2>
       </div>
       <TvHero tv={tv} backend={s.backend} />
 

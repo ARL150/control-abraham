@@ -1,6 +1,6 @@
 # TV Hub
 
-> Desarrollado por **Sofnext**.
+> Desarrollado por **Softnext**.
 
 Centro de control web para todas tus televisiones: **Samsung, LG webOS, Roku TV (Hisense, TCL, Hitachi, Sharp…)** y cualquier Smart TV con DIAL (Android/Google TV, VIDAA, Fire TV). Se instala como app en el celular desde el navegador. Ábrelo desde tu Mac, PC o celular conectado a la **misma red WiFi** que la televisión: abre apps, usa un control remoto completo, escribe con el teclado y enciende o apaga la TV.
 
@@ -37,7 +37,7 @@ Apagar todas las pantallas, silencio general, temporizador de apagado (15 min a 
 ## App instalable y vista previa
 
 - `manifest.webmanifest`, íconos y `sw.js` permiten instalarla: en iPhone, **Compartir › Agregar a inicio**; en Android, **⋮ › Instalar app**. El botón **Instalar** de la app muestra los pasos.
-- Al compartir el link (WhatsApp, iMessage…) se muestra `og.png` con el título y "Desarrollado por Sofnext". La URL pública se toma de `PUBLIC_SITE_URL` (por defecto `https://control-abraham.vercel.app`).
+- Al compartir el link (WhatsApp, iMessage…) se muestra `og.png` con el título y "Desarrollado por Softnext". La URL pública se toma de `PUBLIC_SITE_URL` (por defecto `https://control-abraham.vercel.app`).
 
 ## Instalación
 

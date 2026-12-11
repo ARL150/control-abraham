@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, GripVertical, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, Clapperboard, Gift, GripVertical, LayoutGrid, Music, RefreshCw, Search, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { hub } from '../lib/api';
 import { cx, isConnected } from '../lib/format';
@@ -95,9 +95,9 @@ export default function AppsView() {
             <input className="input rounded-full pl-11" placeholder="Buscar app…" value={q} onChange={(e) => setQ(e.target.value)} type="search" />
           </label>
           <div className="-mx-4 flex gap-2 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-            {([['all', 'Todo'], ['video', '🎬 Películas y series'], ['free', '🆓 Gratis'], ['music', '🎵 Música']] as const).map(([c, label]) => (
-              <button key={c} onClick={() => setCat(c)} className={cx('press shrink-0 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition', cat === c ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-white dark:text-zinc-900 dark:ring-white' : 'bg-white/60 text-zinc-600 ring-black/5 dark:bg-white/5 dark:text-zinc-300 dark:ring-white/10')}>
-                {label}
+            {([['all', 'Todo', LayoutGrid], ['video', 'Películas y series', Clapperboard], ['free', 'Gratis', Gift], ['music', 'Música', Music]] as const).map(([c, label, Icon]) => (
+              <button key={c} onClick={() => setCat(c)} className={cx('press flex shrink-0 items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold ring-1 transition', cat === c ? 'bg-zinc-900 text-white ring-zinc-900 dark:bg-white dark:text-zinc-900 dark:ring-white' : 'bg-white/60 text-zinc-600 ring-black/5 dark:bg-white/5 dark:text-zinc-300 dark:ring-white/10')}>
+                <Icon className="size-4" />{label}
               </button>
             ))}
           </div>

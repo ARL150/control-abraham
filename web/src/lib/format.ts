@@ -4,7 +4,7 @@ import type { Tv } from './types';
 export type Tone = 'green' | 'amber' | 'red' | 'gray' | 'blue';
 
 export function tvStatus(tv: Tv | null, backend: BackendStatus): { label: string; tone: Tone; pulse?: boolean } {
-  if (backend === 'offline') return { label: 'Servicio local sin conexión', tone: 'red' };
+  if (backend === 'offline') return { label: 'Reconectando…', tone: 'amber', pulse: true };
   if (backend === 'connecting') return { label: 'Conectando al servicio…', tone: 'gray', pulse: true };
   if (!tv) return { label: 'Sin TV configurada', tone: 'gray' };
   const s = tv.state;

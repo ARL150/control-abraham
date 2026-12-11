@@ -75,18 +75,18 @@ export default function AppsView() {
       <Section
         title="Todas las apps"
         action={
-          <div className="flex rounded-full bg-white p-1 text-sm shadow-sm ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10">
+          <div className="glass flex rounded-full p-1 text-sm shadow-sm">
             {([['all', 'Todas'], ['available', 'Disponibles'], ['favorites', 'Favoritas']] as const).map(([f, label]) => (
-              <button key={f} onClick={() => setFilter(f)} className={cx('rounded-full px-3 py-1.5 font-semibold transition', filter === f ? 'bg-brand-600 text-white' : 'text-zinc-500')}>
+              <button key={f} onClick={() => setFilter(f)} className={cx('rounded-full px-3.5 py-1.5 font-semibold transition-all duration-300', filter === f ? 'bg-gradient-to-b from-brand-500 to-brand-600 text-white shadow-md shadow-brand-600/30' : 'text-zinc-500')}>
                 {label}
               </button>
             ))}
           </div>
         }
       >
-        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
+        <div className="stagger grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6">
           {apps.map((app) => (
-            <AppTile key={app.id} app={app} resolved={byId.get(app.id)} tvId={tv?.id ?? null} favorite={s.favorites.includes(app.id)} canLaunch={canLaunch} />
+            <AppTile key={app.id} app={app} resolved={byId.get(app.id)} tvId={tv?.id ?? null} favorite={s.favorites.includes(app.id)} canLaunch={canLaunch} loading={!result} />
           ))}
         </div>
         {!apps.length && <p className="card p-8 text-center text-sm text-zinc-500">No hay apps en esta vista.</p>}

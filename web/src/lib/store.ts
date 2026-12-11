@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { isHomeNetwork } from './env';
 import type { AppsResult, LogEntry, Snapshot, Tv } from './types';
 
 export type BackendStatus = 'connecting' | 'online' | 'offline';
@@ -56,7 +57,7 @@ let started = false;
 let retry = 0;
 
 export function ensureHub() {
-  if (typeof window === 'undefined' || started) return;
+  if (typeof window === 'undefined' || started || !isHomeNetwork()) return;
   started = true;
   connect();
 }

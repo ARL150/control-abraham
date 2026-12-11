@@ -12,7 +12,7 @@ async function api<T>(path: string, init?: { method?: string; body?: unknown }):
       body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
     });
   } catch {
-    throw new ApiError('No se pudo contactar el servicio local. ¿Está corriendo "npm run dev"?');
+    throw new ApiError('Sin conexión con TV Hub. Revisa que estés en la WiFi de tu casa.');
   }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError((data as { error?: string }).error ?? `Error HTTP ${res.status}`);

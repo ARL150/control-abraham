@@ -25,10 +25,10 @@ export default function Header() {
   useEffect(ensureHub, []);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-black/5 bg-zinc-100/80 backdrop-blur-xl dark:border-white/5 dark:bg-zinc-950/80">
+    <header className="sticky top-0 z-30 bg-gradient-to-b from-[#f2f3f8] via-[#f2f3f8]/80 to-transparent pb-2 backdrop-blur-[2px] dark:from-[#05060a] dark:via-[#05060a]/80">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
         <a href="/" className="flex items-center gap-2.5 lg:hidden">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-brand-600 text-white"><Tv className="size-5" /></span>
+          <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/40"><Tv className="size-5" /></span>
           <span className="text-base font-bold tracking-tight">TV Hub</span>
         </a>
 
@@ -43,17 +43,17 @@ export default function Header() {
               <select
                 value={tv?.id ?? ''}
                 onChange={(e) => hub.setActive(e.target.value)}
-                className="press max-w-[11rem] appearance-none truncate rounded-full bg-white py-2 pr-9 pl-4 text-sm font-semibold shadow-sm ring-1 ring-black/5 outline-none dark:bg-zinc-900 dark:ring-white/10"
+                className="glass press max-w-[11rem] appearance-none truncate rounded-full py-2.5 pr-9 pl-4 text-sm font-semibold shadow-sm outline-none"
               >
                 {s.tvs.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
               </select>
               <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-zinc-400" />
             </label>
           )}
-          <button onClick={toggle} className="press flex size-10 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10" aria-label="Cambiar tema">
+          <button onClick={toggle} className="glass press flex size-10 items-center justify-center rounded-full shadow-sm" aria-label="Cambiar tema">
             {dark ? <Sun className="size-5" /> : <Moon className="size-5" />}
           </button>
-          <a href="/settings" className="press flex size-10 items-center justify-center rounded-full bg-white shadow-sm ring-1 ring-black/5 dark:bg-zinc-900 dark:ring-white/10" aria-label="Configuración">
+          <a href="/settings" className="glass press flex size-10 items-center justify-center rounded-full shadow-sm" aria-label="Configuración">
             <Settings className="size-5" />
           </a>
         </div>

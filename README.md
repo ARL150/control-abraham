@@ -36,6 +36,24 @@ npm run dev
 
 Si no carga, permite las conexiones entrantes a Node en el firewall de macOS (*Ajustes del Sistema › Red › Firewall*) y, en macOS 15 o posterior, da permiso de **Red local** a tu Terminal en *Privacidad y seguridad › Red local*.
 
+### Dejarlo siempre encendido (recomendado)
+
+Para que funcione con solo abrir la web, sin terminal ni `npm run dev`, instálalo como servicio de macOS. Arranca solo al iniciar sesión y se reinicia si falla:
+
+```bash
+npm run service:install     # compila e instala el servicio
+npm run service:status      # ver si está activo y su dirección
+npm run service:update      # tras cambiar código: recompila y reinicia
+npm run service:logs        # ver registros
+npm run service:uninstall   # quitarlo
+```
+
+Después, desde cualquier cel, tablet o compu de tu WiFi abre `http://IP-DE-TU-MAC:4000` (o `http://nombre-de-tu-mac.local:4000`). En esos dispositivos no hay que instalar nada. Para que la dirección no cambie, reserva la IP de tu Mac en el módem, y evita que la Mac entre en reposo (Ajustes del Sistema › Batería/Energía), porque si duerme el servicio también.
+
+### ¿Y la versión en Vercel?
+
+Una página en internet **no puede controlar la TV**: la TV solo acepta órdenes desde tu red local, y los navegadores bloquean que un sitio `https://` público se conecte a equipos de tu casa. Por eso el despliegue en Vercel funciona como **puerta de entrada**: detecta que está en internet y te pide (una sola vez por dispositivo) la dirección de tu TV Hub de casa para llevarte ahí. Puedes fijarla para todos con la variable de entorno `PUBLIC_HUB_URL` en Vercel (p. ej. `http://mi-mac.local:4000`). `vercel.json` ya compila solo el frontend.
+
 ### Modo producción (un solo puerto)
 
 ```bash

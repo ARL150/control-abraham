@@ -37,7 +37,7 @@ function RButton({
       onPointerCancel={stop}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); send(k); } }}
       className={cx(
-        'press flex items-center justify-center rounded-2xl bg-zinc-100 text-zinc-800 transition-colors select-none hover:bg-zinc-200 active:bg-zinc-300 disabled:opacity-40 dark:bg-zinc-800 dark:text-zinc-100 dark:hover:bg-zinc-700',
+        'press flex items-center justify-center rounded-2xl bg-gradient-to-b from-white/[0.1] to-white/[0.03] text-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_6px_14px_-8px_rgba(0,0,0,0.9)] ring-1 ring-white/[0.07] transition-colors select-none hover:from-white/[0.16] active:from-white/[0.06] active:shadow-[inset_0_2px_6px_rgba(0,0,0,0.6)] disabled:opacity-35',
         className,
       )}
     >
@@ -53,12 +53,12 @@ const KEYBOARD_MAP: Record<string, string> = {
 };
 
 export function DPad({ send, disabled, size = 'lg' }: { send: SendKey; disabled?: boolean; size?: 'lg' | 'sm' }) {
-  const dim = size === 'lg' ? 'size-56' : 'size-40';
-  const arrow = 'absolute flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:hover:text-white disabled:opacity-40';
+  const dim = size === 'lg' ? 'size-60' : 'size-44';
+  const arrow = 'absolute flex items-center justify-center rounded-full text-white/55 transition hover:text-white active:bg-white/10 disabled:opacity-30';
   const arrowSize = size === 'lg' ? 'size-16' : 'size-12';
   const press = (k: string) => () => !disabled && send(k);
   return (
-    <div className={cx('relative mx-auto rounded-full bg-zinc-100 shadow-inner dark:bg-zinc-800', dim)}>
+    <div className={cx('relative mx-auto rounded-full bg-[radial-gradient(circle_at_30%_25%,#3a3d4a,#16171d_70%)] shadow-[inset_0_2px_0_rgba(255,255,255,0.08),inset_0_-8px_20px_rgba(0,0,0,0.6),0_18px_40px_-16px_rgba(0,0,0,0.9)] ring-1 ring-white/10', dim)}>
       <button aria-label="Arriba" disabled={disabled} onClick={press('KEY_UP')} className={cx(arrow, arrowSize, 'press top-1 left-1/2 -translate-x-1/2')}><ChevronUp className="size-7" /></button>
       <button aria-label="Abajo" disabled={disabled} onClick={press('KEY_DOWN')} className={cx(arrow, arrowSize, 'press bottom-1 left-1/2 -translate-x-1/2')}><ChevronDown className="size-7" /></button>
       <button aria-label="Izquierda" disabled={disabled} onClick={press('KEY_LEFT')} className={cx(arrow, arrowSize, 'press top-1/2 left-1 -translate-y-1/2')}><ChevronLeft className="size-7" /></button>
@@ -68,7 +68,7 @@ export function DPad({ send, disabled, size = 'lg' }: { send: SendKey; disabled?
         disabled={disabled}
         onClick={press('KEY_ENTER')}
         className={cx(
-          'press absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-white font-bold shadow-md ring-1 ring-black/5 disabled:opacity-40 dark:bg-zinc-700',
+          'absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-gradient-to-b from-brand-400 to-brand-600 font-bold text-white shadow-[0_10px_24px_-6px_rgba(31,63,224,0.8),inset_0_1px_0_rgba(255,255,255,0.35)] transition-transform duration-200 ease-(--ease-spring) active:scale-90 disabled:opacity-35',
           size === 'lg' ? 'size-24 text-lg' : 'size-16 text-sm',
         )}
       >
@@ -84,7 +84,7 @@ function VirtualKeyboard({ tvId, imeActive, disabled, legacy }: { tvId: string; 
   if (legacy) {
     return (
       <div className="space-y-3">
-        <p className="rounded-2xl bg-zinc-100 p-4 text-sm text-zinc-500 dark:bg-zinc-800">
+        <p className="rounded-2xl bg-white/[0.06] p-4 text-sm text-white/60">
           Tu TV (modelo 2014-2015) no permite recibir texto desde fuera. Usa las flechas y OK sobre su teclado en pantalla.
         </p>
         <DPad send={(k) => !disabled && void hub.key(tvId, k)} disabled={disabled} size="sm" />
@@ -103,13 +103,13 @@ function VirtualKeyboard({ tvId, imeActive, disabled, legacy }: { tvId: string; 
   };
   return (
     <div className="space-y-3">
-      <div className={cx('flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-medium', imeActive ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800')}>
+      <div className={cx('flex items-center gap-2 rounded-2xl px-3 py-2 text-xs font-medium', imeActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/[0.06] text-white/55')}>
         <Keyboard className="size-4" />
         {imeActive ? 'Teclado de la TV activo: lo que escribas aparecerá en pantalla.' : 'Abre un campo de texto en la TV (búsqueda, inicio de sesión…) y escribe aquí.'}
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="flex gap-2">
         <input
-          className="input"
+          className="input bg-white/10! text-white placeholder:text-white/35 focus:bg-white/15!"
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Escribe para enviar a la TV"
@@ -122,8 +122,8 @@ function VirtualKeyboard({ tvId, imeActive, disabled, legacy }: { tvId: string; 
         </button>
       </form>
       <div className="flex gap-2">
-        <button className="btn-soft flex-1" disabled={disabled} onClick={() => hub.key(tvId, 'KEY_RETURN')}><ArrowLeft className="size-4" /> Atrás</button>
-        <button className="btn-soft flex-1" disabled={disabled} onClick={() => hub.key(tvId, 'KEY_ENTER')}><CornerDownLeft className="size-4" /> Aceptar</button>
+        <button className="btn flex-1 bg-white/10 text-white ring-1 ring-white/10 hover:bg-white/15" disabled={disabled} onClick={() => hub.key(tvId, 'KEY_RETURN')}><ArrowLeft className="size-4" /> Atrás</button>
+        <button className="btn flex-1 bg-white/10 text-white ring-1 ring-white/10 hover:bg-white/15" disabled={disabled} onClick={() => hub.key(tvId, 'KEY_ENTER')}><CornerDownLeft className="size-4" /> Aceptar</button>
       </div>
     </div>
   );
@@ -158,7 +158,7 @@ export default function Remote() {
     return (
       <div className="card p-8 text-center">
         <p className="text-lg font-semibold">No hay ninguna TV configurada</p>
-        <a className="btn-primary mt-4" href="/settings">Agregar televisión</a>
+        <a className="btn-primary mt-4" href="/settings?discover=1">Agregar televisión</a>
       </div>
     );
   }
@@ -175,12 +175,13 @@ export default function Remote() {
     <ScreenChips />
     <div className="grid gap-6 lg:grid-cols-[minmax(0,26rem)_1fr] lg:items-start">
       {/* Control físico */}
-      <div className="card animate-rise mx-auto w-full max-w-md space-y-6 p-6">
+      <div className="animate-rise relative mx-auto w-full max-w-md space-y-6 overflow-hidden rounded-[40px] bg-gradient-to-b from-[#24262f] to-[#0c0d12] p-6 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.85),inset_0_1px_0_rgba(255,255,255,0.1)] ring-1 ring-white/10">
+        <div className="pointer-events-none absolute -top-24 left-1/2 h-48 w-72 -translate-x-1/2 rounded-full bg-brand-500/25 blur-3xl" />
         <div className="flex items-center justify-between">
           <button
             onClick={() => power(isOn ? 'off' : 'on')}
             disabled={busy || (isOn && !connected)}
-            className="press flex size-14 items-center justify-center rounded-full bg-red-500 text-white shadow-lg shadow-red-500/30 disabled:opacity-40"
+            className="press flex size-14 items-center justify-center rounded-full bg-gradient-to-b from-red-400 to-red-600 text-white shadow-[0_10px_24px_-6px_rgba(239,68,68,0.7),inset_0_1px_0_rgba(255,255,255,0.3)] disabled:opacity-40"
             aria-label={isOn ? 'Apagar' : 'Encender'}
             title={isOn ? 'Apagar' : 'Encender (Wake-on-LAN / SmartThings)'}
           >
@@ -188,13 +189,13 @@ export default function Remote() {
           </button>
           <div className="min-w-0 text-right">
             <p className="truncate text-sm font-semibold">{tv.name}</p>
-            <p className="text-xs text-zinc-500">{connected ? 'Conectada' : 'Sin conexión'}</p>
+            <p className={cx('flex items-center justify-end gap-1.5 text-xs', connected ? 'text-emerald-400' : 'text-white/40')}><span className={cx('size-1.5 rounded-full', connected ? 'bg-emerald-400' : 'bg-white/30')} />{connected ? 'Conectada' : 'Sin conexión'}</p>
           </div>
         </div>
 
         {!connected && (
-          <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-500/10 p-3 text-sm">
-            <span className="text-brand-700 dark:text-blue-200">Conecta la TV para usar el control.</span>
+          <div className="relative flex items-center justify-between gap-3 rounded-2xl bg-white/[0.06] p-3 text-sm ring-1 ring-white/10">
+            <span className="text-white/70">Conecta la TV para usar el control.</span>
             <button className="btn-primary shrink-0 px-4 py-2" disabled={isBusy(tv) || s.backend !== 'online'} onClick={() => hub.connect(tv.id)}>
               {isBusy(tv) ? <Spinner /> : <Link2 className="size-4" />} Conectar
             </button>
@@ -216,15 +217,15 @@ export default function Remote() {
         </div>
 
         <div className="grid grid-cols-2 gap-6">
-          <div className="flex flex-col items-center gap-1 rounded-3xl bg-zinc-100 p-1.5 dark:bg-zinc-800">
-            <RButton k="KEY_VOLUP" send={send} repeat disabled={disabled} label="Subir volumen" className="h-14 w-full bg-transparent dark:bg-transparent"><Plus className="size-6" /></RButton>
-            <Volume2 className="size-4 text-zinc-400" />
-            <RButton k="KEY_VOLDOWN" send={send} repeat disabled={disabled} label="Bajar volumen" className="h-14 w-full bg-transparent dark:bg-transparent"><Minus className="size-6" /></RButton>
+          <div className="flex flex-col items-center gap-1 rounded-[26px] bg-black/30 p-1.5 shadow-[inset_0_2px_8px_rgba(0,0,0,0.6)] ring-1 ring-white/[0.06]">
+            <RButton k="KEY_VOLUP" send={send} repeat disabled={disabled} label="Subir volumen" className="h-14 w-full rounded-[20px]"><Plus className="size-6" /></RButton>
+            <Volume2 className="size-4 text-white/35" />
+            <RButton k="KEY_VOLDOWN" send={send} repeat disabled={disabled} label="Bajar volumen" className="h-14 w-full rounded-[20px]"><Minus className="size-6" /></RButton>
           </div>
-          <div className="flex flex-col items-center gap-1 rounded-3xl bg-zinc-100 p-1.5 dark:bg-zinc-800">
-            <RButton k="KEY_CHUP" send={send} repeat disabled={disabled} label="Canal +" className="h-14 w-full bg-transparent dark:bg-transparent"><ChevronUp className="size-6" /></RButton>
-            <span className="text-[10px] font-bold text-zinc-400">CH</span>
-            <RButton k="KEY_CHDOWN" send={send} repeat disabled={disabled} label="Canal -" className="h-14 w-full bg-transparent dark:bg-transparent"><ChevronDown className="size-6" /></RButton>
+          <div className="flex flex-col items-center gap-1 rounded-[26px] bg-black/30 p-1.5 shadow-[inset_0_2px_8px_rgba(0,0,0,0.6)] ring-1 ring-white/[0.06]">
+            <RButton k="KEY_CHUP" send={send} repeat disabled={disabled} label="Canal +" className="h-14 w-full rounded-[20px]"><ChevronUp className="size-6" /></RButton>
+            <span className="text-[10px] font-bold tracking-widest text-white/35">CH</span>
+            <RButton k="KEY_CHDOWN" send={send} repeat disabled={disabled} label="Canal -" className="h-14 w-full rounded-[20px]"><ChevronDown className="size-6" /></RButton>
           </div>
         </div>
 
@@ -238,13 +239,13 @@ export default function Remote() {
       </div>
 
       {/* Panel de números y teclado */}
-      <div className="card animate-rise mx-auto w-full max-w-md space-y-5 p-6 lg:max-w-none">
-        <div className="flex rounded-full bg-zinc-100 p-1 dark:bg-zinc-800">
+      <div className="animate-rise mx-auto w-full max-w-md space-y-5 rounded-[36px] bg-gradient-to-b from-[#1c1e26] to-[#0c0d12] p-6 text-white shadow-[0_40px_80px_-30px_rgba(0,0,0,0.8)] ring-1 ring-white/10 lg:max-w-none" style={{ animationDelay: '0.08s' }}>
+        <div className="flex rounded-full bg-black/40 p-1 ring-1 ring-white/[0.06]">
           {(['numbers', 'keyboard'] as const).map((t) => (
             <button
               key={t}
               onClick={() => setTab(t)}
-              className={cx('flex-1 rounded-full py-2 text-sm font-semibold transition', tab === t ? 'bg-white shadow dark:bg-zinc-700' : 'text-zinc-500')}
+              className={cx('flex-1 rounded-full py-2.5 text-sm font-semibold transition-all duration-300', tab === t ? 'bg-white text-zinc-900 shadow' : 'text-white/50')}
             >
               {t === 'numbers' ? 'Teclado numérico' : 'Teclado virtual'}
             </button>
@@ -270,7 +271,7 @@ export default function Remote() {
           ))}
         </div>
 
-        <p className="hidden text-xs text-zinc-500 lg:block">
+        <p className="hidden text-xs text-white/35 lg:block">
           Atajos: flechas, Enter (OK), Retroceso (Atrás), H (Inicio), M (Silencio), +/− (Volumen), Espacio (Play), 0-9.
         </p>
       </div>

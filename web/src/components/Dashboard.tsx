@@ -13,15 +13,16 @@ import { useApps } from './useApps';
 export default function Dashboard() {
   const s = useHub();
   useEffect(ensureHub, []);
-  const { tv, byId } = useApps(s);
+  const { tv, byId, result } = useApps(s);
 
   if (!s.loaded) {
     return (
       <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3 text-zinc-500">
         {s.backend === 'offline' ? (
           <>
-            <p className="text-lg font-semibold text-zinc-800 dark:text-zinc-200">No se encuentra el servicio local</p>
-            <p className="max-w-md text-center text-sm">Ejecuta <code className="rounded bg-zinc-200 px-1.5 py-0.5 dark:bg-zinc-800">npm run dev</code> en la carpeta del proyecto. Reintentando automáticamente…</p>
+            <Spinner className="size-6" />
+            <p className="text-lg font-semibold text-zinc-800 dark:text-zinc-200">Conectando con TV Hub…</p>
+            <p className="max-w-sm text-center text-sm">Asegúrate de estar en la misma red WiFi de tu casa. Se reconecta solo en cuanto el servidor de TV Hub esté disponible.</p>
           </>
         ) : (
           <><Spinner className="size-6" /> Cargando…</>
@@ -50,8 +51,15 @@ export default function Dashboard() {
   const send = (k: string) => connected && hub.key(tv.id, k);
   const recent = s.logs.slice(-5).reverse();
 
+  const hour = new Date().getHours();
+  const greeting = hour < 6 ? 'Buenas noches' : hour < 12 ? 'Buenos días' : hour < 19 ? 'Buenas tardes' : 'Buenas noches';
+
   return (
     <div className="space-y-10">
+      <div className="animate-rise px-1">
+        <p className="eyebrow">{new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <h2 className="mt-1 text-3xl font-bold tracking-tight sm:text-4xl">{greeting} 👋</h2>
+      </div>
       <TvHero tv={tv} backend={s.backend} />
 
       <Screens />
@@ -61,9 +69,9 @@ export default function Dashboard() {
         action={<a href="/apps" className="flex items-center gap-1 text-sm font-semibold text-brand-600 dark:text-blue-400">Todas las apps <ArrowRight className="size-4" /></a>}
       >
         {favorites.length ? (
-          <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          <div className="stagger grid grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6">
             {favorites.map((app) => (
-              <AppTile key={app.id} app={app} resolved={byId.get(app.id)} tvId={tv.id} favorite canLaunch={canLaunch} />
+              <AppTile key={app.id} app={app} resolved={byId.get(app.id)} tvId={tv.id} favorite canLaunch={canLaunch} loading={!result} />
             ))}
           </div>
         ) : (

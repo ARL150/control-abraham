@@ -30,7 +30,7 @@ export function Section({ title, action, children, className }: { title: string;
   return (
     <section className={cx('animate-rise', className)}>
       <div className="mb-3 flex items-end justify-between gap-4 px-1">
-        <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+        <h2 className="text-[22px] font-bold tracking-tight">{title}</h2>
         {action}
       </div>
       {children}

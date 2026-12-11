@@ -47,6 +47,8 @@ function load(): HubConfig {
 }
 
 let config = load();
+// Corrige nombres guardados con entidades HTML por versiones anteriores.
+for (const tv of config.tvs) tv.name = tv.name.replace(/&quot;|&#34;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&');
 
 function save() {
   const tmp = FILE + '.tmp';

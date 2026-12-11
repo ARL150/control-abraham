@@ -19,7 +19,10 @@ export interface DeviceInfo {
 }
 
 /** Limpia el nombre "[TV] Samsung Q60 Series (55)" → "Samsung Q60 Series (55)". */
-const cleanName = (n: string) => n.replace(/^\[TV\]\s*/i, '').trim();
+const ENTITIES: Record<string, string> = { quot: '"', amp: '&', apos: "'", lt: '<', gt: '>', '#39': "'", '#34': '"' };
+/** Algunas TVs devuelven el nombre con entidades HTML (p. ej. 75&quot; Crystal UHD). */
+export const decodeEntities = (n: string) => n.replace(/&(quot|amp|apos|lt|gt|#39|#34);/g, (_, e: string) => ENTITIES[e]);
+const cleanName = (n: string) => decodeEntities(n).replace(/^\[TV\]\s*/i, '').trim();
 
 /**
  * Consulta la API REST de información del dispositivo (http://IP:8001/api/v2/).

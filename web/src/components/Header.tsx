@@ -25,7 +25,7 @@ export default function Header() {
   useEffect(ensureHub, []);
 
   return (
-    <header className="sticky top-0 z-30 bg-gradient-to-b from-[#f2f3f8] via-[#f2f3f8]/80 to-transparent pb-2 backdrop-blur-[2px] dark:from-[#05060a] dark:via-[#05060a]/80">
+    <header className="sticky top-0 z-30 pt-[env(safe-area-inset-top)] bg-gradient-to-b from-[#f2f3f8] via-[#f2f3f8]/80 to-transparent pb-2 backdrop-blur-[2px] dark:from-[#05060a] dark:via-[#05060a]/80">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6 lg:px-10">
         <a href="/" className="flex items-center gap-2.5 lg:hidden">
           <span className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-brand-500 to-brand-700 text-white shadow-lg shadow-brand-600/40"><Tv className="size-5" /></span>
